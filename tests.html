@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tests rekenkern</title>
+<style>
+  body { background: #0b0b0c; color: #f4f4f5; font-family: system-ui, sans-serif; padding: 20px; line-height: 1.5; }
+  .ok { color: #a78bfa; } .fout { color: #ff4fa8; font-weight: 600; }
+  li { margin-bottom: 6px; } small { color: #a1a1aa; }
+</style>
+</head>
+<body>
+<h1>Tests rekenkern</h1>
+<p id="samenvatting"></p>
+<ul id="lijst"></ul>
+<script type="module">
+  import { resultaten } from './js/tests.js';
+  const lijst = document.getElementById('lijst');
+  for (const r of resultaten) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="${r.ok ? 'ok' : 'fout'}">${r.ok ? 'OK' : 'FOUT'}</span> ${r.naam}<br><small></small>`;
+    li.querySelector('small').textContent = r.detail;
+    lijst.append(li);
+  }
+  const fout = resultaten.filter((r) => !r.ok).length;
+  document.getElementById('samenvatting').textContent = fout ? `${fout} test(s) mislukt` : 'Alle tests geslaagd';
+</script>
+</body>
+</html>

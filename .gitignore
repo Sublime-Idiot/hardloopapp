@@ -1,0 +1,11 @@
+# Lokale instellingen van Claude Code (bevat paden met de Windows-gebruikersnaam)
+.claude/
+
+# Systeem- en editorbestanden
+Thumbs.db
+desktop.ini
+.DS_Store
+*.tmp
+
+# Back-ups van de app horen nooit in git (persoonlijke gegevens)
+hardloopapp-backup-*.json
