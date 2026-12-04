@@ -1,6 +1,6 @@
 # Hardloopapp — werkafspraken voor Claude Code
 
-Lees dit bestand en `SPEC.md` voordat je iets bouwt. `SPEC.md` is de volledige bouwopdracht.
+Lees dit bestand en `SPEC.md` voordat je iets bouwt. `SPEC.md` is de volledige bouwopdracht. `BESLISSINGEN.md` bevat de keuzes die daarna zijn gemaakt (tempo's, plan, score, bijsturen); lees die ook en werk hem bij als een keuze verandert.
 
 ## Over het project
 - Persoonlijke hardloopcoach-app voor één gebruiker (mijn vriendin). Geen accounts, geen andere gebruikers.
