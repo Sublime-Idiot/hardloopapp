@@ -1,0 +1,89 @@
+# Beslissingen hardloopapp
+
+Keuzes die niet in `SPEC.md` staan, of die SPEC openliet. Gemaakt tijdens het bouwen (december 2026).
+
+**Wie besliste:**
+- **Jullie** = gekozen door Kaz en/of zijn vriendin.
+- **Claude** = door Claude gekozen en daarna gemeld; zonder bezwaar overgenomen, maar vrij aan te passen.
+
+Bij twijfel over een keuze: hier kijken, en bij een wijziging dit bestand bijwerken.
+
+---
+
+## Tempo's en niveau
+
+| Keuze | Wie | Waar in de code |
+|---|---|---|
+| VDOT volgens de formules van Daniels en Gilbert. Drempel = 88%, interval = 97,5%, herhaling = interval min 15 s/km, marathon uit de voorspelde marathontijd. Gecontroleerd tegen de Daniels-tabel voor VDOT 30–60: verschil hooguit 1 s. | Claude | `js/vdot.js`, tests in `js/tests.js` |
+| **Rustig tempo = de tabelwaarde (70% van de VDOT) ±15 s/km.** Daniels' tekst noemt 59–74%, maar dat bereik bleek te breed. De vriendin koos optie B. | Jullie | `js/vdot.js` (`INTENSITEIT`) |
+| Een recente prestatie mag **max. 8 weken** oud zijn. Een oudere telt als voorlopige schatting, en de eerste sleuteltraining wordt dan een testloop. | Jullie | `js/niveau.js` |
+| Het niveau komt altijd uit de **nieuwste** prestatie: testloop, wedstrijd of de tijd uit de onboarding. Oude records tellen niet mee. | Claude | `js/niveau.js`, `js/uitslagen.js` |
+| Trainingen bewaren het *soort* tempo (zone), niet de seconden. Het tempo wordt berekend bij het tonen, dus een nieuwe testloop werkt alle komende trainingen bij. | Claude | `js/plan.js` |
+
+## Onboarding
+
+| Keuze | Wie | Waar |
+|---|---|---|
+| Ervaring = niveau (beginner / loopt regelmatig / ervaren) + km per week. | Jullie | `js/schermen/onboarding.js` |
+| Beschikbaarheid per weekdag (aan/uit + minuten) zit al in de onboarding. | Jullie | idem |
+| Start to Run: geen wedstrijddatum en geen prestatie vragen. | Jullie | idem |
+
+## Plan maken
+
+| Keuze | Wie | Waar |
+|---|---|---|
+| **Plafond weekvolume per doel:** 5 km 30, 10 km 40, halve 50, marathon 65 km/week; een eigen afstand ertussenin. Nooit meer dan de beschikbare minuten toelaten. | Jullie | `js/plan.js` (`PLAFOND_KM`) |
+| **Basisfase:** alleen rustig lopen, plus 1× per week een duurloop met versnellingen. De enige sleuteltraining is dan de lange duurloop. | Jullie | `js/plan.js` |
+| **Start to Run:** 10 weken, 3× per week, van 8×(1 min lopen / 1,5 min wandelen) naar 30 min aaneen. | Jullie | `js/plan.js` (`STR_SCHEMA`) |
+| **Te kort plan** (minder dan 6/8/10/14 weken voor 5 km/10 km/halve/marathon): waarschuwen en toch maken. De basisfase vervalt. | Jullie | `js/plan.js` (`MIN_WEKEN`) |
+| **Lange duurloop:** max. 30% van het weekvolume. Beperkt haar tijd het volume, dan max. **40%** van wat ze werkelijk loopt, en het Plan-scherm meldt dat. | Jullie | `js/plan.js` (`REGELS.langMaxBeperkt`) |
+| Startvolume minimaal 8 km/week. Max. loopdagen: 3 / 4 / 5 (beginner / regelmatig / ervaren). Kracht: 1× (beginner) of 2× per week. | Claude | `js/plan.js` |
+| Fases: afbouwen 2 weken (1 bij een plan korter dan 10 weken), de rest in drieën over basis / opbouw / specifiek. In de specifieke fase wisselen interval en drempel af. | Claude | `js/plan.js` (`fasesVoor`) |
+| Elke 4e week 20% lichter. Afbouwen: 70% in de week voor de wedstrijd. De wedstrijdweek heeft één kort tempo, minstens 3 dagen vooraf, plus max. 2 korte rustige lopen. | Claude | `js/plan.js` |
+| Interval: dribbelpauze half zo lang als het blok. | Claude | `js/plan.js` (`bouwTraining`) |
+| Lichter/zwaarder: 10% per stap, max. 2 stappen. Bij tempoblokken, intervallen en lopen/wandelen: 1 herhaling per stap. | Claude | `js/plan.js` |
+| Herberekenen (na een profiel- of beschikbaarheidswijziging) houdt alleen voltooide en vastgezette trainingen vast. Handmatig aangepaste trainingen die niet vastgezet zijn, worden opnieuw ingedeeld. | Claude | `js/plan.js` (`herbereken`) |
+
+## Score na de training
+
+| Keuze | Wie | Waar |
+|---|---|---|
+| **Glijdend:** een km binnen het doelbereik = vol punt; daarbuiten nemen de punten af tot 0 bij 15 s ernaast. Tempo-onderdelen tellen 3× zo zwaar als in- en uitlopen. Totaal: 75% tempo, 25% afstand (vol vanaf 95% van de geplande afstand). | Jullie | `js/score.js` (`SCORE`) |
+| **Intervallen en tempoblokken:** het gemiddelde van het hele deel, tegen het verwachte gemiddelde inclusief dribbelpauzes, met een marge van ±10 s. | Jullie | `js/score.js` |
+| **Testloop:** afgemaakt en gelijkmatig (verschil tussen snelste en langzaamste km tot 10 s = vol, 0 bij 40 s). **Wedstrijd:** tegen de voorspelde tijd. | Jullie (gelijkmatigheidsgrenzen: Claude) | `js/score.js` |
+| Een extra loopje zonder geplande training krijgt geen score. | Jullie | `js/score.js` |
+| Doelbereik voor drempel en interval: doeltempo ±5 s. Labels: 85+ Goed uitgevoerd, 70+ Netjes, 50+ Wisselend, daaronder Anders dan gepland. | Claude | `js/score.js` |
+| De score rekent met het niveau dat gold **op de dag van het loopje**. Een latere testloop verandert oude scores dus niet. | Claude | `js/niveau.js` (`niveauOp`) |
+| Op Vandaag staat een link "Gelopen? Voer je loopje in". Dat is een toevoeging aan het design. | Claude | `js/schermen/vandaag.js` |
+
+## Bijsturen
+
+| Keuze | Wie | Waar |
+|---|---|---|
+| **Gemiste sleuteltraining:** voorstel om te verplaatsen naar een dag binnen 3 dagen, met 48 uur rust tot de vorige en volgende harde training. Past dat niet, dan vervalt hij. Een verplaatste training wordt automatisch vastgezet. | Jullie (vastzetten: Claude) | `js/bijsturen.js`, `js/planbeheer.js` |
+| **Verwachte zwaarte (1–10):** rustig 3, lopen/wandelen 4, versnellingen 4, lang 4, tempo 6, interval 7. Test en wedstrijd tellen niet mee. | Jullie | `js/bijsturen.js` (`VERWACHTE_ZWAARTE`) |
+| **Te zwaar:** twee keer achter elkaar 2+ punten boven verwacht → voorstel om de komende 7 dagen ±20% lichter te maken (2 stappen). Pas na akkoord. | Jullie | `js/bijsturen.js` |
+| **Terugkeer na ziek/blessure:** tot 3 dagen gewoon verder; 4–7 dagen 1 week 75%; 8–14 dagen 50% → 75%; langer 50% → 75% → 100% en daarna een testloop. Weken tellen vanaf de dag dat ze weer fit is. | Jullie (tellen vanaf fit: Claude) | `js/bijsturen.js` (`opbouwNaPauze`) |
+| Testloop automatisch in de eerste lichte week vanaf 6 weken na de vorige test (dus 6–9 weken), nooit bij het afbouwen. | Claude | `js/plan.js` (`REGELS.testMinWeken`) |
+| Bijsturingen (lichter, opbouw, zelf ingeplande testloop) blijven gelden na herberekenen, en stapelen. | Claude | `js/bijsturen.js` (`pasAanpassingenToe`) |
+| Meldingen op Vandaag blijven staan tot ze op "Oké" tikt. | Claude | `js/planbeheer.js` |
+
+## Krachttraining, voortgang, back-up
+
+| Keuze | Wie | Waar |
+|---|---|---|
+| **Twee routines A/B** zonder materiaal, afwisselend. A: squat, uitvalspas, bil-brug, plank, zijplank, kuitheffen. B: step-up, eenbenige deadlift, clamshell, dead bug, bird dog, eenbenig kuitheffen. Eigen samenstelling, niet uit een andere app. | Jullie | `js/kracht.js` |
+| Kracht zwaarder per 4 weken: eerst +2 herhalingen of +10 s, vanaf week 9 een derde set. | Claude | `js/kracht.js` |
+| Weekoverzicht: te openen door op de weekbalkjes op Vandaag te tikken. | Jullie | `js/schermen/week.js` |
+| Back-upherinnering op Vandaag als de laatste back-up ouder is dan 30 dagen. Niet bij voorbeeldgegevens. | Jullie | `js/backup.js` |
+| Grafieken als eigen SVG, zonder bibliotheek. Roze en paars gecontroleerd op contrast en kleurenblindheid. | Claude | `js/schermen/grafiek.js` |
+
+## Techniek en online
+
+| Keuze | Wie | Waar |
+|---|---|---|
+| Profielknop (poppetje) rechtsboven op Vandaag. SPEC vraagt erom, het design had hem niet. | Claude | `js/schermen/vandaag.js` |
+| Service worker: lokaal (localhost) eerst het netwerk, online eerst de cache. **Verhoog `VERSIE` bij elke wijziging die online gaat.** | Claude | `sw.js` |
+| Icoon: een eenvoudige versie van de trainingsbalk (paars-roze-paars). Voorlopig, geen afgesproken ontwerp. | Claude | `icons/` |
+| Gaat het tonen van een scherm mis, dan verschijnt "Oeps" met de foutmelding in plaats van een leeg scherm. Oude voorbeeldgegevens uit stap 1 worden bij het openen opgeruimd. | Claude | `js/app.js`, `js/store.js` |
+| Online via GitHub Pages, openbare repository `Sublime-Idiot/hardloopapp`, inclusief CLAUDE.md, SPEC.md en het design. Commits met het afschermadres van GitHub. `.claude/` en back-upbestanden blijven buiten git. | Jullie | `.gitignore` |
