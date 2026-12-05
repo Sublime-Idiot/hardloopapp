@@ -1,6 +1,6 @@
 // Service worker: bewaart de app-bestanden zodat de app offline werkt.
 // VERHOOG VERSIE bij elke wijziging die online gaat, anders toont de telefoon de oude versie.
-const VERSIE = 3;
+const VERSIE = 4;
 const CACHE = `hardloopapp-v${VERSIE}`;
 
 const BESTANDEN = [
@@ -54,8 +54,10 @@ const BESTANDEN = [
   './icons/icon-maskable-512.png',
 ];
 
+// Bij installeren alles vers ophalen ('reload'): niet uit de tijdelijke opslag van de browser,
+// anders kan een oude versie van een bestand in de nieuwe cache belanden.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(BESTANDEN)));
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(BESTANDEN.map((url) => new Request(url, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
@@ -67,16 +69,25 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Online (GitHub Pages): eerst uit de cache, anders van het netwerk.
+// Online (GitHub Pages): eerst uit de cache (snel en offline bruikbaar), en op de achtergrond
+// de nieuwste versie ophalen en bewaren. Een verouderd bestand herstelt zich zo bij de volgende keer openen.
 // Lokaal testen: eerst het netwerk, zodat wijzigingen direct zichtbaar zijn.
 const LOKAAL = ['localhost', '127.0.0.1'].includes(self.location.hostname);
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const uitCache = () => caches.match(event.request, { ignoreSearch: true });
-  event.respondWith(
-    LOKAAL
-      ? fetch(event.request).catch(uitCache)
-      : uitCache().then((hit) => hit || fetch(event.request))
-  );
+  if (LOKAAL) {
+    event.respondWith(fetch(event.request).catch(uitCache));
+    return;
+  }
+  const vanNetwerk = fetch(event.request, { cache: 'no-cache' }).then(async (antwoord) => {
+    if (antwoord.ok && new URL(event.request.url).origin === self.location.origin) {
+      const c = await caches.open(CACHE);
+      await c.put(event.request, antwoord.clone());
+    }
+    return antwoord;
+  });
+  event.waitUntil(vanNetwerk.catch(() => {})); // offline: geen probleem, de cache blijft
+  event.respondWith(uitCache().then((hit) => hit || vanNetwerk));
 });
