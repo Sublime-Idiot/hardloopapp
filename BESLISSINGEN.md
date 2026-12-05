@@ -89,7 +89,7 @@ Bij twijfel over een keuze: hier kijken, en bij een wijziging dit bestand bijwer
 | Keuze | Wie | Waar |
 |---|---|---|
 | Profielknop (poppetje) rechtsboven op Vandaag. SPEC vraagt erom, het design had hem niet. | Claude | `js/schermen/vandaag.js` |
-| Service worker: lokaal (localhost) eerst het netwerk, online eerst de cache. **Verhoog `VERSIE` bij elke wijziging die online gaat.** | Claude | `sw.js` |
+| Service worker: lokaal (localhost) eerst het netwerk. Online eerst de cache, en op de achtergrond de nieuwste versie ophalen en bewaren (vanaf versie 4, dec 2026). Bij installeren alles vers ophalen (`cache: 'reload'`): versie 3 zette door de tijdelijke opslag van de browser een oude `plan.js` in de nieuwe cache. Een al geopende app krijgt nieuwe code pas bij de volgende keer openen. **Verhoog `VERSIE` bij elke wijziging die online gaat.** | Claude | `sw.js` |
 | Icoon: een eenvoudige versie van de trainingsbalk (paars-roze-paars). Voorlopig, geen afgesproken ontwerp. | Claude | `icons/` |
 | Gaat het tonen van een scherm mis, dan verschijnt "Oeps" met de foutmelding in plaats van een leeg scherm. Oude voorbeeldgegevens uit stap 1 worden bij het openen opgeruimd. | Claude | `js/app.js`, `js/store.js` |
 | Online via GitHub Pages, openbare repository `Sublime-Idiot/hardloopapp`, inclusief CLAUDE.md, SPEC.md en het design. Commits met het afschermadres van GitHub. `.claude/` en back-upbestanden blijven buiten git. | Jullie | `.gitignore` |
