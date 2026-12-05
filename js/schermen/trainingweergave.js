@@ -1,6 +1,12 @@
 // Gedeelde weergave van een training (Vandaag, Plan, trainingsdetails).
 import { duurMin } from '../plan.js';
-import { tempo, km, tempoBereik } from '../opmaak.js';
+import { tempo, tijd, km, tempoBereik } from '../opmaak.js';
+
+// "doel 1:55:00 · nog ambitieus" onder de voorspelling (alleen met doeltijd)
+export function doelRegel(n) {
+  if (!n?.doeltijdSec) return '';
+  return `<p class="tegel-sub">doel ${tijd(n.doeltijdSec)}${n.doelAmbitieus ? ' · nog ambitieus' : ''}</p>`;
+}
 
 // Lange woorden mogen afbreken in de grote kop (zoals "Tempo-loop" in het design)
 export function afbreekbaar(titel) {
@@ -10,9 +16,10 @@ export function afbreekbaar(titel) {
 export const UITLEG = {
   rustig: 'Rustig tempo: je kunt nog praten. Bouwt je basis op.',
   versnellingen: 'Rustige loop. Aan het eind 6–8 keer 20 seconden vlot versnellen, met ruim herstel ertussen. Houdt je benen soepel.',
-  lang: 'Je langste loop van de week, in rustig tempo. Bouwt je uithoudingsvermogen op.',
+  lang: 'Je langste loop van de week, in rustig tempo. Bouwt je uithoudingsvermogen op. Staat er een stuk op doeltempo in, loop dat aan het eind.',
   drempel: 'Comfortabel zwaar: je kunt nog een paar woorden zeggen. Verhoogt het tempo dat je lang kunt volhouden.',
   interval: 'Snelle blokken met een dribbelpauze (half zo lang als het blok). Verbetert je zuurstofopname.',
+  doelblokken: 'Blokken op je doeltempo met een dribbelpauze (half zo lang als het blok). Zo went je lichaam aan het tempo van je wedstrijd.',
   test: 'Na het inlopen 5 km zo hard als verantwoord gaat. De uitkomst werkt je tempo\'s en voorspelling bij.',
   wedstrijd: 'Wedstrijddag. Start rustig en houd je tempo vast.',
   kracht: '±20 minuten oefeningen voor romp, heupen en benen. Tik voor de oefeningen.',
@@ -24,7 +31,7 @@ export const FASENAMEN = { basis: 'Basis', opbouw: 'Opbouw', specifiek: 'Specifi
 // "Opbouw", of bij Start to Run het schema van die week ("8× 1 min lopen")
 export const weekLabel = (w) => w.omschrijving ?? FASENAMEN[w.fase] ?? '';
 
-const ROZE_ZONES = new Set(['drempel', 'interval', 'herhaling', 'test', 'wedstrijd', 'loopwandel']);
+const ROZE_ZONES = new Set(['drempel', 'interval', 'herhaling', 'test', 'wedstrijd', 'loopwandel', 'doel']);
 
 // Tempotekst voor een onderdeel, met het huidige niveau
 function tempoTekst(o, niveau, t) {
@@ -34,6 +41,7 @@ function tempoTekst(o, niveau, t) {
     case 'drempel': return tp ? `${tempo(tp.drempel)} /km` : 'comfortabel zwaar';
     case 'interval': return tp ? `${tempo(tp.interval)} /km` : 'snel, gecontroleerd';
     case 'herhaling': return 'vlot';
+    case 'doel': return tp?.doel ? `${tempo(tp.doel)} /km` : 'doeltempo';
     case 'test': return 'alles geven';
     case 'wedstrijd': return niveau?.voorspellingSec && t.afstandKm ? `${tempo(niveau.voorspellingSec / t.afstandKm)} /km` : 'wedstrijdtempo';
     case 'wandel': return `${km(o.min)} min`;

@@ -7,6 +7,7 @@ import { tempoLijstHtml } from './tempolijst.js';
 import * as datum from '../datum.js';
 import { meld } from '../melding.js';
 import { werkPlanBij } from '../planbeheer.js';
+import { doelRegel } from './trainingweergave.js';
 
 const DAGNAMEN = { ma: 'Maandag', di: 'Dinsdag', wo: 'Woensdag', do: 'Donderdag', vr: 'Vrijdag', za: 'Zaterdag', zo: 'Zondag' };
 const STANDAARD_WEEK = [
@@ -34,6 +35,7 @@ function beginConcept() {
     doel: p?.doel?.type ?? null,
     eigenKm: p?.doel?.type === 'eigen' ? km(p.doel.afstandKm) : '',
     wedstrijdDatum: p?.wedstrijdDatum ?? '',
+    doeltijd: p?.doeltijdSec ? tijd(p.doeltijdSec) : '',
     geenPrestatie: p ? !opgegeven : false,
     afstandKeuze,
     andereKm: afstandKeuze === 'anders' && opgegeven ? km(opgegeven.afstandKm) : '',
@@ -73,6 +75,8 @@ function profielUitConcept(c, prestatie) {
     kmPerWeek: Number(String(c.kmPerWeek).replace(',', '.')) || 0,
     doel: { type: c.doel, afstandKm: c.doel === 'eigen' ? leesKm(c.eigenKm) : DOELEN.find((d) => d.id === c.doel).afstandKm },
     wedstrijdDatum: c.doel === 'str' ? null : c.wedstrijdDatum,
+    // Optionele doeltijd: geeft doeltempo-blokken in de specifieke fase (zie BESLISSINGEN.md)
+    doeltijdSec: c.doel === 'str' ? null : (leesTijd(c.doeltijd) || null),
     // Geen of te oude prestatie: het plan (stap 3) begint met een testloop
     startMetTestloop: c.doel !== 'str' && (!niveau || niveau.voorlopig),
   };
@@ -128,8 +132,21 @@ const STAPPEN = [
         <label for="wedstrijd">Datum</label>
         <input id="wedstrijd" type="date" data-veld="wedstrijdDatum" min="${datum.plusDagen(datum.vandaag(), 1)}" value="${c.wedstrijdDatum}">
       </div>
-      <p class="toelichting">Geen echte wedstrijd? Kies de dag waarop je de afstand wilt kunnen lopen.</p>`,
-    controleer: (c) => (!c.wedstrijdDatum || c.wedstrijdDatum <= datum.vandaag() ? 'Kies een datum in de toekomst.' : ''),
+      <p class="toelichting">Geen echte wedstrijd? Kies de dag waarop je de afstand wilt kunnen lopen.</p>
+      <div class="veld">
+        <label for="doeltijd">Doeltijd (optioneel, u:mm:ss)</label>
+        <input id="doeltijd" data-veld="doeltijd" inputmode="numeric" placeholder="bijv. 1:55:00" value="${c.doeltijd}">
+      </div>
+      <p class="toelichting">Met een doeltijd komen er in de laatste weken stukken op je doeltempo in je trainingen. Je andere tempo's blijven op je huidige niveau.</p>`,
+    controleer: (c) => {
+      if (!c.wedstrijdDatum || c.wedstrijdDatum <= datum.vandaag()) return 'Kies een datum in de toekomst.';
+      if (c.doeltijd.trim()) {
+        const sec = leesTijd(c.doeltijd);
+        const afstand = c.doel === 'eigen' ? leesKm(c.eigenKm) : DOELEN.find((d) => d.id === c.doel)?.afstandKm;
+        if (!sec || !afstand || sec / afstand < 150 || sec / afstand > 900) return 'Deze doeltijd past niet bij de afstand. Bijvoorbeeld 1:55:00 voor een halve marathon.';
+      }
+      return '';
+    },
   },
   {
     id: 'prestatie',
@@ -213,7 +230,7 @@ const STAPPEN = [
           ${n.voorlopig ? `<div class="info">Voorlopige schatting: je tijd is ouder dan ${MAX_LEEFTIJD_DAGEN / 7} weken. Je eerste sleuteltraining wordt een testloop.</div>` : ''}
           <div class="tegels">
             <div class="tegel"><p>Drempeltempo</p><p class="getal">${tempo(n.tempos.drempel)}</p></div>
-            <div class="tegel"><p>${n.doel?.naam ?? 'Doel'} · voorspeld</p><p class="getal">${tijd(n.voorspellingSec)}</p></div>
+            <div class="tegel"><p>${n.doel?.naam ?? 'Doel'} · voorspeld</p><p class="getal">${tijd(n.voorspellingSec)}</p>${doelRegel(n)}</div>
           </div>
           ${tempoLijstHtml(n.tempos)}`;
       }

@@ -2,7 +2,8 @@
 //   node js/tests.js
 import { vdotUit, voorspel, tempos } from './vdot.js';
 import { leesTijd, tijd, tempo } from './opmaak.js';
-import { maakPlan, herbereken, duurMin, isHard, zoneTempo, bouwTraining } from './plan.js';
+import { maakPlan, herbereken, duurMin, isHard, zoneTempo, bouwTraining, weekIndeling } from './plan.js';
+import { doeltempo } from './niveau.js';
 import { plusDagen, dagenTussen, weekdagIndex } from './datum.js';
 import { berekenScore, verdeelSplits } from './score.js';
 import { gemisteSleuteltrainingen, vindInhaaldag, teZwaarVoorstel, opbouwNaPauze, pasAanpassingenToe } from './bijsturen.js';
@@ -85,12 +86,12 @@ function controleerPlan(naam, plan, beschikbaarheid, opties = {}) {
 
   const gewoon = plan.weken.filter((w) => !w.trainingen.some((t) => t.type === 'wedstrijd') && w.trainingen.length);
 
-  // Lange duurloop max 30% van de week, of max 40% als haar tijd het volume beperkt
-  // (met 0,5 km afronding; minimaal 3 km)
+  // Lange duurloop max 30% van het geplande weekvolume, en nooit meer dan 40% van wat ze
+  // werkelijk loopt (met 0,5 km afronding; minimaal 3 km)
   const langFout = gewoon.filter((w) => {
     const lang = w.trainingen.find((t) => t.type === 'lang');
-    const grens = w.beperkt ? 0.4 : 0.3;
-    return lang && lang.afstandKm > 3 && lang.afstandKm > km(w) * grens + 0.5;
+    if (!lang || lang.afstandKm <= 3) return false;
+    return lang.afstandKm > (w.doelKm ?? km(w)) * 0.3 + 0.5 || lang.afstandKm > km(w) * 0.4 + 0.5;
   });
   test(`${naam}: lange duurloop max 30% (40% bij weinig tijd)`, langFout.length === 0,
     langFout.map((w) => `week ${w.nr}: ${w.trainingen.find((t) => t.type === 'lang').afstandKm} van ${km(w)} km`).join(', '));
@@ -264,7 +265,9 @@ test('Lichter < normaal < zwaarder voor elk type', nietAangepast.length === 0, n
   const woensdag = plusDagen(w6.start, 2);
   const gemist = gemisteSleuteltrainingen(plan, woensdag);
   test('Bijsturen: gemiste tempoloop wordt gevonden', gemist.some((t) => t.id === tempoW6.id), gemist.map((t) => t.type).join(','));
-  test('Bijsturen: geen dag met genoeg minuten → vervalt', vindInhaaldag(plan, tempoW6, beschikbaarheidA, woensdag, tempos36) === null, '');
+  // Woensdag 30 min (+ kracht) en donderdag 40 min: de tempoloop (±43 min) past nergens
+  const weinigTijd = beschikbaarheidA.map((d) => (d.dag === 'do' ? { ...d, minuten: 40 } : d));
+  test('Bijsturen: geen dag met genoeg minuten → vervalt', vindInhaaldag(plan, tempoW6, weinigTijd, woensdag, tempos36) === null, '');
   const woensdagRuim = beschikbaarheidA.map((d) => (d.dag === 'wo' ? { ...d, minuten: 90 } : d));
   const naar = vindInhaaldag(plan, tempoW6, woensdagRuim, woensdag, tempos36);
   const langW6 = w6.trainingen.find((t) => t.type === 'lang').datum;
@@ -306,6 +309,78 @@ test('Lichter < normaal < zwaarder voor elk type', nietAangepast.length === 0, n
     && dagenTussen(plusDagen(vandaagT, -7), testWeken[0].start) >= 42 && dagenTussen(plusDagen(vandaagT, -7), testWeken[0].start) <= 70,
     testWeken.map((w) => `week ${w.nr}`).join(', '));
   controleerPlan('Halve met testlopen', metTest, beschikbaarheidA, { plafond: 50 });
+}
+
+// ---------- Feedback december 2026: krachtdag, week aanpassen, doeltijd ----------
+{
+  // Krachtdag: bij 4 beschikbare dagen altijd een krachttraining, en dan 3 loopdagen
+  const D = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
+  let zonderKracht = 0, nietDrie = 0;
+  for (let a = 0; a < 7; a++) for (let b = a + 1; b < 7; b++) for (let c = b + 1; c < 7; c++) for (let d = c + 1; d < 7; d++) {
+    for (const min of [30, 60]) {
+      const m = D.map((_, i) => ([a, b, c, d].includes(i) ? (i === d ? 90 : min) : 0));
+      const ind = weekIndeling(WEEK(m), 'regelmatig');
+      if (!ind.kracht.length) zonderKracht++;
+      if (1 + (ind.kwaliteit != null) + ind.rustig.length !== 3) nietDrie++;
+    }
+  }
+  test('Kracht: bij 4 dagen altijd een krachttraining (alle 70 combinaties)', zonderKracht === 0, `${zonderKracht} zonder kracht`);
+  test('Kracht: bij 4 dagen 3 loopdagen + 1 krachtdag', nietDrie === 0, `${nietDrie} afwijkend`);
+
+  // Week aanpassen
+  const w = (plan, nr) => plan.weken[nr - 1];
+  const lopen = (week) => week.trainingen.filter((t) => t.type !== 'kracht');
+  const basis = maakPlan({ profiel: profielHalve, beschikbaarheid: beschikbaarheidA, tempos: tempos36, vandaag: vandaagT });
+  const wk3 = w(basis, 3).start;
+  const metAfwijking = (afw) => maakPlan({ profiel: profielHalve, beschikbaarheid: beschikbaarheidA, tempos: tempos36, vandaag: vandaagT, weekAfwijkingen: { [wk3]: afw } });
+  const minder = metAfwijking({ beschikbaarheid: null, extra: -1 });
+  const meer = metAfwijking({ beschikbaarheid: null, extra: 1 });
+  test('Week minder: één rustige loop eraf', lopen(w(minder, 3)).length === lopen(w(basis, 3)).length - 1, `${lopen(w(basis, 3)).length} → ${lopen(w(minder, 3)).length}`);
+  // Meer: alleen mogelijk met een vrije dag. In beschikbaarheidA is die er niet (woensdag = krachtdag van 30 min).
+  test('Week meer zonder vrije dag: geen extra loop, wel een melding', lopen(w(meer, 3)).length === lopen(w(basis, 3)).length && w(meer, 3).extraNietGelukt === true, '');
+  // Vrijdag en zondag erbij: 6 dagen, max. 4 loopdagen + krachtdag → één dag over voor 'meer'
+  const metZondag = WEEK([0, 75, 30, 60, 45, 150, 60]);
+  const zondagNormaal = metAfwijking({ beschikbaarheid: metZondag, extra: 0 });
+  const zondagMeer = metAfwijking({ beschikbaarheid: metZondag, extra: 1 });
+  test('Week meer met vrije dag: één rustige loop erbij', lopen(w(zondagMeer, 3)).length === lopen(w(zondagNormaal, 3)).length + 1,
+    `${lopen(w(zondagNormaal, 3)).length} → ${lopen(w(zondagMeer, 3)).length}; dagen ${w(zondagMeer, 3).trainingen.map((t) => `${weekdagIndex(t.datum)}${t.type[0]}`).join(' ')}`);
+  const vorm = (week) => JSON.stringify(lopen(week).map((t) => [t.datum, t.type, t.afstandKm]));
+  test('Week aanpassen: andere weken ongewijzigd', vorm(w(meer, 4)) === vorm(w(basis, 4)), '');
+  const andereDagen = metAfwijking({ beschikbaarheid: WEEK([0, 75, 0, 0, 0, 150, 0]), extra: 0 });
+  const dagen3 = [...new Set(w(andereDagen, 3).trainingen.map((t) => weekdagIndex(t.datum)))].sort();
+  test('Week aanpassen: alleen op de dagen van die week', dagen3.join(',') === '1,5', dagen3.join(','));
+  controleerPlan('Halve met aangepaste week', meer, beschikbaarheidA, { plafond: 50 });
+
+  // Doeltijd: doeltempo begrensd op huidig niveau
+  const doel = { naam: 'Halve marathon', afstandKm: 21.0975 };
+  const snel = doeltempo({ doeltijdSec: leesTijd('1:40:00') }, doel, tempos36);
+  const haalbaar = doeltempo({ doeltijdSec: leesTijd('2:05:00') }, doel, tempos36);
+  test('Doeltijd: te snel doel wordt begrensd op drempeltempo en is ambitieus', snel.ambitieus && Math.abs(snel.tempo - tempos36.drempel) < 0.5, tempo(snel.tempo));
+  test('Doeltijd: haalbaar doel geeft eigen doeltempo', !haalbaar.ambitieus && Math.abs(haalbaar.tempo - leesTijd('2:05:00') / 21.0975) < 0.5, tempo(haalbaar.tempo));
+
+  // Doeltijd in het plan: halve → lange duurloop met doeltempo; 10 km → doeltempo-blokken (alleen specifieke fase)
+  const tpDoel = { ...tempos36, doel: haalbaar.tempo };
+  const halveDoel = maakPlan({ profiel: { ...profielHalve, doeltijdSec: leesTijd('2:05:00') }, beschikbaarheid: beschikbaarheidA, tempos: tpDoel, vandaag: vandaagT });
+  const metDoel = halveDoel.weken.filter((wk) => wk.trainingen.some((t) => t.onderdelen?.some((o) => o.zone === 'doel')));
+  test('Doeltijd halve: doeltempo in de lange duurloop, alleen in de specifieke fase',
+    metDoel.length >= 1 && metDoel.every((wk) => wk.fase === 'specifiek' && wk.trainingen.some((t) => t.type === 'lang' && t.titel.includes('doeltempo'))),
+    metDoel.map((wk) => `week ${wk.nr}`).join(', '));
+  controleerPlan('Halve met doeltijd', halveDoel, beschikbaarheidA, { plafond: 50 });
+  const profiel10 = { ervaring: 'regelmatig', kmPerWeek: 20, doel: { type: '10k', afstandKm: 10 }, wedstrijdDatum: plusDagen(vandaagT, 13 * 7 + 6), startMetTestloop: false, doeltijdSec: leesTijd('55:00') };
+  const plan10 = maakPlan({ profiel: profiel10, beschikbaarheid: beschikbaarheidA, tempos: { ...tempos36, doel: 330 }, vandaag: vandaagT });
+  const blokken = plan10.weken.flatMap((wk) => wk.trainingen).filter((t) => t.type === 'doelblokken');
+  test('Doeltijd 10 km: doeltempo-blokken van 1 km', blokken.length >= 1 && blokken.every((t) => t.onderdelen[1].label.includes('1000 m')), blokken.map((t) => t.onderdelen[1].label).join(', '));
+  controleerPlan('10 km met doeltijd', plan10, beschikbaarheidA, { plafond: 40 });
+
+  // Score van doeltempo-blokken
+  const blok = bouwTraining({ type: 'doelblokken', basisKm: 4, blokKm: 1 });
+  const deel = blok.onderdelen[1];
+  const rustigMid = (tempos36.rustig[0] + tempos36.rustig[1]) / 2;
+  const verwachtDoel = ((deel.km - deel.herstelKm) * 330 + deel.herstelKm * rustigMid) / deel.km;
+  const rr = Math.round(rustigMid);
+  const sp = [rr, rr, ...Array(Math.round(deel.km)).fill(Math.round(verwachtDoel)), rr, rr];
+  const sc = berekenScore(blok, { afstandKm: sp.length, duurSec: sp.reduce((x, y) => x + y, 0), splits: sp }, { tempos: { ...tempos36, doel: 330 } });
+  test('Score: doeltempo-blokken volgens plan ≥ 95', sc.score >= 95 && sc.uitleg.toLowerCase().includes('doeltempo'), `${sc.score} · ${sc.uitleg}`);
 }
 
 export { resultaten };

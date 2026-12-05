@@ -17,7 +17,23 @@ function context() {
     tempos: huidigNiveau()?.tempos ?? null,
     vandaag: datum.vandaag(),
     laatsteTestDatum: testen.at(-1) ?? null,
+    weekAfwijkingen: haal('weekAfwijkingen') ?? {},
   };
+}
+
+// ---------- Week aanpassen ----------
+// Per week (maandag als sleutel): eigen dagen/minuten en/of een loop erbij (+1) of eraf (-1)
+export function weekAfwijkingVan(weekStart) {
+  return (haal('weekAfwijkingen') ?? {})[weekStart] ?? null;
+}
+
+export function zetWeekAfwijking(weekStart, afwijking) {
+  const alle = { ...(haal('weekAfwijkingen') ?? {}) };
+  if (afwijking) alle[weekStart] = afwijking;
+  else delete alle[weekStart];
+  zet('weekAfwijkingen', alle);
+  const plan = werkPlanBij();
+  return plan?.weken.find((w) => w.start === weekStart) ?? null;
 }
 
 // Nieuw plan, of het bestaande bijwerken vanaf vandaag (zie herbereken in plan.js).

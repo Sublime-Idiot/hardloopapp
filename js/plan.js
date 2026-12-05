@@ -14,6 +14,7 @@ export const REGELS = {
   langMax: 0.30,          // lange duurloop max 30% van het weekvolume
   langMaxBeperkt: 0.40,   // ... of max 40% van wat ze loopt als haar tijd het volume beperkt
   beperktOnder: 0.90,     // melding als het plan minder dan 90% van het doelvolume haalt
+  hardMax: 0.20,          // hooguit 20% van de looptijd hard (80/20)
   testMinWeken: 6,        // testloop in de eerste lichte week vanaf 6 weken na de vorige (lichte weken: elke 4e, dus ±6–9 weken)
   drempelMax: 0.10,       // drempelwerk max 10% van het weekvolume (Daniels)
   intervalMax: 0.08,      // intervalwerk max 8% van het weekvolume (Daniels)
@@ -39,10 +40,12 @@ export const STR_SCHEMA = [
   [3, 6, 1.5], [3, 8, 1], [2, 12, 1], [2, 14, 1], [1, 30, 0],
 ];
 
-const HARD = new Set(['drempel', 'interval', 'lang', 'test', 'wedstrijd']);
+const HARD = new Set(['drempel', 'interval', 'lang', 'test', 'wedstrijd', 'doelblokken']);
+// Doeltijd: vanaf deze afstand doeltempo in de lange duurloop, korter in doeltempo-blokken (zelfde grens als niveau.js)
+const DOEL_LANG_VANAF_KM = 15;
 export const isHard = (t) => HARD.has(t.type);
 export const VARIANTEN = { drempel: 3, interval: 3 };
-export const AANPASBAAR = new Set(['rustig', 'versnellingen', 'lang', 'drempel', 'interval', 'loopwandel']);
+export const AANPASBAAR = new Set(['rustig', 'versnellingen', 'lang', 'drempel', 'interval', 'loopwandel', 'doelblokken']);
 
 const rond = (km) => Math.round(km * 2) / 2;      // op 0,5 km
 const omlaag = (km) => Math.floor(km * 2) / 2;    // op 0,5 km naar beneden (voor maxima)
@@ -78,6 +81,7 @@ export function zoneTempo(zone, tempos) {
     case 'interval': case 'test': return tempos?.interval ?? rustig * 0.78;
     case 'herhaling': return tempos?.herhaling ?? rustig * 0.75;
     case 'marathon': case 'wedstrijd': return tempos?.marathon ?? rustig * 0.9;
+    case 'doel': return tempos?.doel ?? tempos?.marathon ?? rustig * 0.88;
     default: return rustig;
   }
 }
@@ -122,10 +126,32 @@ export function bouwTraining(t) {
       onderdelen = [seg('rustig', km - 0.5, 'rustig'), seg('herhaling', 0.5, `${km >= 6 ? 8 : 6}×20 s vlot`)];
       break;
     }
-    case 'lang':
-      titel = 'Lange duurloop';
-      onderdelen = [seg('rustig', rond(basis * f), 'rustig')];
+    case 'lang': {
+      const totaal = rond(basis * f);
+      if (t.doelKm) {
+        // Doeltijd: het laatste stuk op doeltempo (max. de helft van de loop)
+        const doel = Math.min(t.doelKm, omlaag(totaal / 2));
+        titel = 'Lange duurloop met doeltempo';
+        onderdelen = [seg('rustig', totaal - doel, 'rustig'), seg('doel', doel, 'doeltempo')];
+      } else {
+        titel = 'Lange duurloop';
+        onderdelen = [seg('rustig', totaal, 'rustig')];
+      }
       break;
+    }
+    case 'doelblokken': {
+      // Blokken op doeltempo met dribbelpauze (half zo lang); lichter/zwaarder = 1 herhaling
+      const werk = Math.max(1.6, basis);
+      const lengte = t.blokKm ?? 1;
+      const n = Math.max(2, Math.round(werk / lengte) + stap);
+      titel = 'Doeltempo-blokken';
+      onderdelen = [
+        seg('rustig', 2, 'rustig'),
+        blokSeg('doel', n * lengte, ((n - 1) * lengte) / 2, `${n}×${Math.round(lengte * 1000)} m doeltempo`),
+        seg('rustig', 2, 'rustig'),
+      ];
+      break;
+    }
     case 'drempel': {
       const kern = Math.max(1, rond(basis * f));
       const inUit = t.inUitKm ?? 2;
@@ -207,21 +233,34 @@ export function weekIndeling(beschikbaarheid, ervaring) {
   const score = (i) => circ(i, lang) * 1000 + min[i];
   const kwaliteit = kandidaten.length ? kandidaten.reduce((b, i) => (score(i) > score(b) ? i : b)) : null;
 
+  const sleutels = [lang, kwaliteit].filter((x) => x != null);
+  const dagVoor = new Set(sleutels.map((s) => (s + 6) % 7));
+
+  // Vanaf 4 dagen krijgt kracht een eigen dag (keuze gebruiker, december 2026): eerst een dag
+  // die niet vóór een sleuteltraining valt, de kortste eerst. Valt elke vrije dag vóór een
+  // sleuteltraining, dan de dag vóór de kwaliteitstraining (nooit vóór de lange duurloop).
+  const kracht = [];
+  const vrij = beschikbaar.filter((i) => !sleutels.includes(i) && min[i] >= REGELS.krachtMin);
+  if (beschikbaar.length >= 4 && vrij.length) {
+    const kortsteEerst = (a, b) => min[a] - min[b] || a - b;
+    const veilig = vrij.filter((i) => !dagVoor.has(i)).sort(kortsteEerst);
+    const voorKwaliteit = kwaliteit != null ? vrij.filter((i) => i === (kwaliteit + 6) % 7) : [];
+    const eigenDag = veilig[0] ?? voorKwaliteit[0];
+    if (eigenDag != null) kracht.push(eigenDag);
+  }
+
   const max = MAX_LOOPDAGEN[ervaring] ?? 4;
   const aantalRustig = Math.max(0, max - 1 - (kwaliteit != null ? 1 : 0));
   const rustig = beschikbaar
-    .filter((i) => i !== lang && i !== kwaliteit)
+    .filter((i) => i !== lang && i !== kwaliteit && !kracht.includes(i))
     .sort((a, b) => min[b] - min[a])
     .slice(0, aantalRustig)
     .sort((a, b) => a - b);
 
-  // Kracht: niet op of de dag vóór een sleuteltraining; liefst een dag zonder loop
-  const sleutels = [lang, kwaliteit].filter((x) => x != null);
-  const dagVoor = new Set(sleutels.map((s) => (s + 6) % 7));
+  // (Overige) krachttraining: niet op of de dag vóór een sleuteltraining; liefst een dag zonder loop
   const kandidatenKracht = beschikbaar
-    .filter((i) => !sleutels.includes(i) && !dagVoor.has(i))
+    .filter((i) => !sleutels.includes(i) && !dagVoor.has(i) && !kracht.includes(i))
     .sort((a, b) => (rustig.includes(a) - rustig.includes(b)) || (min[b] - min[a]));
-  const kracht = [];
   for (const i of kandidatenKracht) {
     if (kracht.length >= (KRACHT_PER_WEEK[ervaring] ?? 1)) break;
     if (kracht.some((k) => circ(k, i) < 2)) continue;
@@ -229,6 +268,20 @@ export function weekIndeling(beschikbaarheid, ervaring) {
     kracht.push(i);
   }
   return { lang, kwaliteit, rustig, kracht: kracht.sort((a, b) => a - b), minuten: min };
+}
+
+// Aandeel harde looptijd in een lijst trainingen (SPEC: ±80% rustig, 20% hard)
+const HARDE_ZONES = new Set(['drempel', 'interval', 'herhaling', 'test', 'doel']);
+function hardAandeel(lijst, tempos) {
+  let totaal = 0, hard = 0;
+  for (const t of lijst) {
+    for (const o of t.onderdelen ?? []) {
+      const sec = o.min != null ? o.min * 60 : (o.km ?? 0) * zoneTempo(o.zone, tempos);
+      totaal += sec;
+      if (HARDE_ZONES.has(o.zone)) hard += sec;
+    }
+  }
+  return totaal ? hard / totaal : 0;
 }
 
 export function fasesVoor(n, krap) {
@@ -299,7 +352,7 @@ function startToRun({ profiel, beschikbaarheid, vandaag, planStart }) {
 
 // Maakt een plan van planStart (maandag) tot de wedstrijd. Alleen trainingen vanaf
 // 'vandaag' worden gemaakt; eerdere weken blijven leeg (zie herbereken).
-export function maakPlan({ profiel, beschikbaarheid, tempos = null, vandaag, start = null, startKm = null, laatsteTestDatum = null }) {
+export function maakPlan({ profiel, beschikbaarheid, tempos = null, vandaag, start = null, startKm = null, laatsteTestDatum = null, weekAfwijkingen = {} }) {
   const planStart = start ?? maandagVan(vandaag);
   if (profiel.doel.type === 'str') return startToRun({ profiel, beschikbaarheid, vandaag, planStart });
 
@@ -313,7 +366,7 @@ export function maakPlan({ profiel, beschikbaarheid, tempos = null, vandaag, sta
   const beginKm = startKm ?? Math.max(Number(profiel.kmPerWeek) || 0, REGELS.minStartKm);
   const piekKm = Math.max(plafondKm(afstandKm), beginKm);
   const volumes = weekVolumes(n, startIdx, beginKm, piekKm, fases);
-  const indeling = weekIndeling(beschikbaarheid, profiel.ervaring);
+  const standaardIndeling = weekIndeling(beschikbaarheid, profiel.ervaring);
   const rustigTempo = zoneTempo('rustig', tempos);
   const isMarathonOfLanger = afstandKm >= 42;
 
@@ -326,6 +379,10 @@ export function maakPlan({ profiel, beschikbaarheid, tempos = null, vandaag, sta
     const weekStart = plusDagen(planStart, i * 7);
     const week = { nr: i + 1, fase: fases[i], start: weekStart, doelKm: volumes[i], trainingen: [] };
     weken.push(week);
+    // Afwijkende week (zelf aangepast): eigen dagen en minuten, en eventueel een loop erbij of eraf
+    const afwijking = weekAfwijkingen?.[weekStart] ?? null;
+    if (afwijking) week.afwijking = afwijking;
+    const indeling = afwijking?.beschikbaarheid ? weekIndeling(afwijking.beschikbaarheid, profiel.ervaring) : standaardIndeling;
     if (i < startIdx || !indeling) continue;
 
     const fase = fases[i];
@@ -357,16 +414,26 @@ export function maakPlan({ profiel, beschikbaarheid, tempos = null, vandaag, sta
 
       // Kwaliteitstraining
       let kwaliteitKm = 0;
+      let doelWeek = false; // week met doeltempo-werk (alleen met doeltijd)
       const rustigeDagen = [...indeling.rustig];
       if (indeling.kwaliteit != null) {
         if (fase === 'basis') {
           rustigeDagen.push(indeling.kwaliteit); // basisfase: duurloop met versnellingen
         } else {
-          const soort = fase === 'specifiek' && specifiekTeller++ % 2 === 0 ? 'interval' : 'drempel';
-          let kern = soort === 'interval'
+          let soort = fase === 'specifiek' && specifiekTeller++ % 2 === 0 ? 'interval' : 'drempel';
+          // Doeltijd: in de intervalweken van de specifieke fase doeltempo-werk (keuze gebruiker, december 2026).
+          // Doel vanaf 15 km: stuk op doeltempo in de lange duurloop; korter: intervallen worden doeltempo-blokken.
+          if (soort === 'interval' && profiel.doeltijdSec) {
+            doelWeek = true;
+            if (afstandKm < DOEL_LANG_VANAF_KM) soort = 'doelblokken';
+          }
+          let kern = soort !== 'drempel'
             ? Math.max(1.6, vol * REGELS.intervalMax)
             : Math.max(1.5, rond(vol * REGELS.drempelMax));
-          let t = training({ datum: datumVan(indeling.kwaliteit), type: soort, sleutel: true, basisKm: kern });
+          let t = training({
+            datum: datumVan(indeling.kwaliteit), type: soort, sleutel: true, basisKm: kern,
+            ...(soort === 'doelblokken' ? { blokKm: afstandKm < 8 ? 0.8 : 1 } : {}),
+          });
           // Past de training niet in de beschikbare minuten: eerst in/uitlopen korter, dan de kern
           const minuten = indeling.minuten[indeling.kwaliteit] - (krachtOp(indeling.kwaliteit) ? REGELS.krachtMin : 0);
           while (duurMin(t, tempos) > minuten && kern > 1) {
@@ -386,23 +453,58 @@ export function maakPlan({ profiel, beschikbaarheid, tempos = null, vandaag, sta
       const aantal = Math.min(dagen.length, Math.floor(rest / REGELS.minLoopKm));
       const rustigeLopen = dagen.slice(0, aantal).map((d) => ({ d, km: rond(Math.min(rest / aantal, langKm, maxKm(d))) }));
 
-      // Haalt ze het doelvolume niet (te weinig tijd), dan mag de lange duurloop
-      // max 40% zijn van wat ze werkelijk loopt (keuze gebruiker, december 2026)
-      const overigKm = () => kwaliteitKm + rustigeLopen.reduce((s, r) => s + r.km, 0);
-      const maxLangAandeel = (REGELS.langMaxBeperkt / (1 - REGELS.langMaxBeperkt)) * overigKm();
-      if (langKm > maxLangAandeel) {
-        langKm = Math.max(REGELS.minLoopKm, omlaag(maxLangAandeel));
-        for (const r of rustigeLopen) r.km = Math.min(r.km, langKm);
+      // Twee grenzen die elkaar beïnvloeden, dus herhalen tot beide kloppen:
+      // - lange duurloop max 40% van wat ze werkelijk loopt (keuze gebruiker, december 2026);
+      // - 80/20: hooguit 20% van de looptijd hard; anders de kern van de kwaliteitstraining inkorten.
+      const kwalIdx = lijst.findIndex((t) => ['drempel', 'interval', 'doelblokken'].includes(t.type));
+      const doelKm = doelWeek && afstandKm >= DOEL_LANG_VANAF_KM ? Math.max(1, Math.min(5, omlaag(langKm * 0.2))) : null;
+      const weekLijst = () => [
+        ...lijst,
+        training({ datum: datumVan(indeling.lang), type: 'lang', sleutel: true, basisKm: langKm, ...(doelKm ? { doelKm } : {}) }),
+        ...rustigeLopen.filter((r) => r.km >= REGELS.minLoopKm)
+          .map(({ d, km }) => training({ datum: datumVan(d), type: fase === 'basis' && d === indeling.kwaliteit ? 'versnellingen' : 'rustig', sleutel: false, basisKm: km })),
+      ];
+      for (let poging = 0; poging < 8; poging++) {
+        const overigKm = (kwalIdx >= 0 ? lijst[kwalIdx].afstandKm : 0) + rustigeLopen.reduce((s, r) => s + r.km, 0);
+        const maxLang = (REGELS.langMaxBeperkt / (1 - REGELS.langMaxBeperkt)) * overigKm;
+        let veranderd = false;
+        if (langKm > maxLang + 0.01 && langKm > REGELS.minLoopKm) {
+          langKm = Math.max(REGELS.minLoopKm, omlaag(maxLang));
+          for (const r of rustigeLopen) r.km = Math.min(r.km, langKm);
+          veranderd = true;
+        }
+        if (kwalIdx >= 0 && hardAandeel(weekLijst(), tempos) > REGELS.hardMax && lijst[kwalIdx].basisKm > 1) {
+          const kleiner = bouwTraining({ ...lijst[kwalIdx], basisKm: Math.max(1, lijst[kwalIdx].basisKm - 0.5) });
+          if (kleiner.afstandKm !== lijst[kwalIdx].afstandKm || kleiner.basisKm !== lijst[kwalIdx].basisKm) veranderd = true;
+          lijst[kwalIdx] = kleiner;
+        }
+        if (!veranderd) break;
       }
-      lijst.push(training({ datum: datumVan(indeling.lang), type: 'lang', sleutel: true, basisKm: langKm }));
-
-      for (const { d, km } of rustigeLopen) {
-        if (km < REGELS.minLoopKm) continue;
-        const type = fase === 'basis' && d === indeling.kwaliteit ? 'versnellingen' : 'rustig';
-        lijst.push(training({ datum: datumVan(d), type, sleutel: false, basisKm: km }));
-      }
+      lijst.splice(0, lijst.length, ...weekLijst());
 
       for (const d of indeling.kracht) lijst.push(training({ datum: datumVan(d), type: 'kracht', sleutel: false }));
+
+      // Minder of meer trainen deze week (keuze gebruiker, december 2026):
+      // minder = de kortste rustige loop vervalt; meer = een extra rustige loop op een vrije dag
+      if (afwijking?.extra === -1) {
+        const rustige = lijst.filter((t) => t.type === 'rustig' || t.type === 'versnellingen' || t.type === 'loopwandel');
+        const kortste = rustige.sort((a, b) => a.afstandKm - b.afstandKm)[0];
+        if (kortste) lijst.splice(lijst.indexOf(kortste), 1);
+        else week.extraNietGelukt = true;
+      }
+      if (afwijking?.extra === 1) {
+        const loopOp = (d) => lijst.some((t) => t.datum === datumVan(d) && t.type !== 'kracht');
+        const vrijeDag = [0, 1, 2, 3, 4, 5, 6]
+          .filter((d) => indeling.minuten[d] > 0 && !loopOp(d) && maxKm(d) >= REGELS.minLoopKm)
+          .sort((a, b) => krachtOp(a) - krachtOp(b) || indeling.minuten[b] - indeling.minuten[a])[0];
+        if (vrijeDag != null) {
+          const rustigeKm = lijst.filter((t) => t.type === 'rustig').map((t) => t.afstandKm);
+          const km = rustigeKm.length ? rustigeKm.reduce((a, b) => a + b, 0) / rustigeKm.length : Math.max(REGELS.minLoopKm, vol * 0.15);
+          lijst.push(training({ datum: datumVan(vrijeDag), type: 'rustig', sleutel: false, basisKm: Math.max(REGELS.minLoopKm, rond(Math.min(km, maxKm(vrijeDag)))) }));
+        } else {
+          week.extraNietGelukt = true;
+        }
+      }
     }
 
     // Testloop: als eerste sleuteltraining zonder (recente) prestatie, en daarna elke ±8 weken
@@ -433,7 +535,7 @@ export function maakPlan({ profiel, beschikbaarheid, tempos = null, vandaag, sta
     doel: { ...profiel.doel }, wedstrijdDatum: raceDatum, start: planStart, gemaakt: vandaag, krap,
     waarschuwing: krap
       ? `Krap schema: voor deze afstand is minstens ${nodig} weken aan te raden, je hebt er ${n}. De basisfase vervalt en het volume groeit minder ver.`
-      : (!indeling ? 'Je hebt geen dagen aangegeven waarop je kunt lopen.' : null),
+      : (!standaardIndeling ? 'Je hebt geen dagen aangegeven waarop je kunt lopen.' : null),
     piekKm, weken,
   };
 }

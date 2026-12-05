@@ -50,10 +50,12 @@ export function toonPlan(el) {
     return `
       <details class="plan-week${w === huidige ? ' is-huidig' : ''}" ${open ? 'open' : ''}>
         <summary>
-          <span><b>Week ${w.nr}</b> · ${weekLabel(w)}${w.nr % 4 === 0 && w.fase !== 'afbouwen' && plan.doel?.type !== 'str' ? ' · lichter' : ''}</span>
+          <span><b>Week ${w.nr}</b> · ${weekLabel(w)}${w.nr % 4 === 0 && w.fase !== 'afbouwen' && plan.doel?.type !== 'str' ? ' · lichter' : ''}${w.afwijking ? ' · <span class="roze">aangepast</span>' : ''}</span>
           <span>${omvang}</span>
         </summary>
         <div class="plan-rijen">${w.trainingen.length ? w.trainingen.map((t) => rijHtml(t, niveau, vandaag)).join('') : '<p class="toelichting">Geen trainingen.</p>'}</div>
+        ${datum.plusDagen(w.start, 6) >= vandaag && plan.doel?.type !== 'str'
+          ? `<a class="knop week-aanpassen" href="#weekaanpassen/${w.start}">${w.afwijking ? 'Aanpassing wijzigen' : 'Week aanpassen'}</a>` : ''}
       </details>`;
   }).join('');
 

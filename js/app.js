@@ -6,6 +6,7 @@ import { toonOnboarding } from './schermen/onboarding.js';
 import { toonRekenhulpen } from './schermen/rekenhulpen.js';
 import { toonVoortgang } from './schermen/voortgang.js';
 import { toonWeek } from './schermen/week.js';
+import { toonWeekAanpassen } from './schermen/weekaanpassen.js';
 import { toonPlan } from './schermen/plan.js';
 import { toonTraining } from './schermen/training.js';
 import { toonBeschikbaarheid } from './schermen/beschikbaarheid.js';
@@ -28,13 +29,14 @@ const SCHERMEN = {
   records: toonRecords,
   voortgang: toonVoortgang,
   week: toonWeek,
+  weekaanpassen: toonWeekAanpassen,
   instellingen: toonInstellingen,
   start: toonOnboarding,
   rekenhulpen: toonRekenhulpen,
 };
 
 // Bij welke tab een scherm hoort (voor de markering onderin)
-const TAB_VAN = { instellingen: 'vandaag', rekenhulpen: 'vandaag', start: 'vandaag', beschikbaarheid: 'vandaag', training: 'plan', loopje: 'loopjes', 'loopje-nieuw': 'loopjes', pauze: 'vandaag', testloop: 'vandaag', records: 'voortgang', week: 'vandaag' };
+const TAB_VAN = { instellingen: 'vandaag', rekenhulpen: 'vandaag', start: 'vandaag', beschikbaarheid: 'vandaag', training: 'plan', loopje: 'loopjes', 'loopje-nieuw': 'loopjes', pauze: 'vandaag', testloop: 'vandaag', records: 'voortgang', week: 'vandaag', weekaanpassen: 'plan' };
 const ZONDER_NAV = ['start'];
 
 function toon() {

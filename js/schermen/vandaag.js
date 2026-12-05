@@ -9,7 +9,7 @@ import {
   werkPlanBij, pasAan, kanAanpassen, meldingen, verbergMelding, gemistVoorstellen,
   verplaatsGemist, laatVervallen, teZwaar, handelTeZwaarAf, actievePauze, weerFit,
 } from '../planbeheer.js';
-import { afbreekbaar, maatHtml, maatTekst, blokkenHtml, duur } from './trainingweergave.js';
+import { afbreekbaar, maatHtml, maatTekst, blokkenHtml, duur, doelRegel } from './trainingweergave.js';
 import * as datum from '../datum.js';
 import { tempo, tijd, km } from '../opmaak.js';
 import { maakBackup, backupHerinneringNodig, stelBackupHerinneringUit } from '../backup.js';
@@ -67,7 +67,7 @@ function niveauHtml(profiel, niveau) {
   return `
     <div class="tegels">
       <div class="tegel"><p>Drempeltempo${niveau.voorlopig ? ' · voorlopig' : ''}</p><p class="getal">${tempo(niveau.tempos.drempel)}</p></div>
-      <div class="tegel"><p>${doelLabel}</p><p class="getal">${niveau.voorspellingSec ? tijd(niveau.voorspellingSec) : '–'}</p></div>
+      <div class="tegel"><p>${doelLabel}</p><p class="getal">${niveau.voorspellingSec ? tijd(niveau.voorspellingSec) : '–'}</p>${doelRegel(niveau)}</div>
     </div>`;
 }
 

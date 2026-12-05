@@ -18,9 +18,9 @@ export const BIJSTUREN = {
 };
 
 // Verwachte zwaarte (1–10) per soort training; test en wedstrijd tellen niet mee
-export const VERWACHTE_ZWAARTE = { rustig: 3, loopwandel: 4, versnellingen: 4, lang: 4, drempel: 6, interval: 7 };
+export const VERWACHTE_ZWAARTE = { rustig: 3, loopwandel: 4, versnellingen: 4, lang: 4, drempel: 6, interval: 7, doelblokken: 7 };
 
-const SLEUTELSOORTEN = new Set(['drempel', 'interval', 'lang', 'test']);
+const SLEUTELSOORTEN = new Set(['drempel', 'interval', 'lang', 'test', 'doelblokken']);
 const alle = (plan) => (plan?.weken ?? []).flatMap((w) => w.trainingen);
 const isLoop = (t) => t.type !== 'kracht';
 const telt = (t) => t.status !== 'vervallen';

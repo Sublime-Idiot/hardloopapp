@@ -19,6 +19,7 @@ function leeg() {
     aanpassingen: [],      // bijsturingen die ook na herberekenen gelden (zie bijsturen.js)
     meldingen: [],         // korte berichten op Vandaag: { id, datum, tekst }
     bijsturen: {},         // wat al is afgehandeld, bijv. { zwaarAfgehandeldTot: datum }
+    weekAfwijkingen: {},   // zelf aangepaste weken: { 'JJJJ-MM-DD' (maandag): { beschikbaarheid, extra } }
   };
 }
 

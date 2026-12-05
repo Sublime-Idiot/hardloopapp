@@ -29,7 +29,7 @@ const rustigMidden = (tp) => (tp.rustig[0] + tp.rustig[1]) / 2;
 function doelBereik(o, tp) {
   if (!tp) return null;
   const rond = (midden, marge) => [midden - marge, midden + marge];
-  const zoneTempo = { drempel: tp.drempel, interval: tp.interval, marathon: tp.marathon }[o.zone];
+  const zoneTempo = { drempel: tp.drempel, interval: tp.interval, marathon: tp.marathon, doel: tp.doel }[o.zone];
   if (o.zone === 'rustig') return [tp.rustig[1], tp.rustig[0]];
   if (zoneTempo == null) return null;
   const herstel = o.herstelKm ?? 0;
@@ -72,6 +72,7 @@ function naamVan(o, i, onderdelen) {
   }
   if (o.zone === 'drempel') return o.herstelKm ? 'tempoblokken' : 'tempoblok';
   if (o.zone === 'interval') return 'intervallen';
+  if (o.zone === 'doel') return o.herstelKm ? 'doeltempo-blokken' : 'doeltempo-stuk';
   return o.label;
 }
 

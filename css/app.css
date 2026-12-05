@@ -320,3 +320,7 @@ a.week-link { color: inherit; text-decoration: none; display: flex; }
   width: max-content; max-width: calc(100% - 32px); text-align: center;
 }
 .melding[hidden] { display: none; }
+
+/* Week aanpassen (Plan-scherm) */
+.plan-week .week-aanpassen { display: flex; margin: 10px 16px 14px; height: 44px; font-size: 14px; }
+.tegel .tegel-sub { margin-top: 2px; font-size: 12px; color: var(--gedempt); }

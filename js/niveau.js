@@ -13,17 +13,33 @@ export function laatstePrestatie() {
   return [...lijst].sort((a, b) => b.datum.localeCompare(a.datum))[0] ?? null;
 }
 
+// Doeltempo uit de doeltijd, begrensd op het huidige niveau (keuze gebruiker, december 2026):
+// nooit sneller dan het drempeltempo (doel vanaf 15 km) of het intervaltempo (kortere doelen).
+export const DOEL_GRENS_KM = 15;
+export function doeltempo(profiel, doel, t) {
+  if (!profiel?.doeltijdSec || !doel?.afstandKm) return null;
+  const gewenst = profiel.doeltijdSec / doel.afstandKm;
+  if (!t) return { tempo: gewenst, ambitieus: false };
+  const grens = doel.afstandKm >= DOEL_GRENS_KM ? t.drempel : t.interval;
+  return { tempo: Math.max(gewenst, grens), ambitieus: gewenst < grens };
+}
+
 export function niveauUit(prestatie, profiel) {
   if (!prestatie) return null;
   const vdot = vdotUit(prestatie.afstandKm * 1000, prestatie.duurSec);
   const doel = doelInfo(profiel);
+  const t = tempos(vdot);
+  const dt = doeltempo(profiel, doel, t);
+  if (dt) t.doel = dt.tempo;
   return {
     vdot,
-    tempos: tempos(vdot),
+    tempos: t,
     prestatie,
     voorlopig: dagenTussen(prestatie.datum, vandaag()) > MAX_LEEFTIJD_DAGEN,
     doel,
     voorspellingSec: doel?.afstandKm ? voorspel(vdot, doel.afstandKm * 1000) : null,
+    doeltijdSec: profiel?.doeltijdSec ?? null,
+    doelAmbitieus: dt?.ambitieus ?? false,
   };
 }
 

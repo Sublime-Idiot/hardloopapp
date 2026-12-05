@@ -42,6 +42,7 @@ const BESTANDEN = [
   './js/schermen/grafiek.js',
   './js/schermen/voortgang.js',
   './js/schermen/week.js',
+  './js/schermen/weekaanpassen.js',
   './fonts/barlow-400.woff2',
   './fonts/barlow-500.woff2',
   './fonts/barlow-600.woff2',

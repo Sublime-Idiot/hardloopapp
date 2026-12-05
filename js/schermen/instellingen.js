@@ -28,7 +28,7 @@ function profielHtml() {
       <h2>Profiel</h2>
       <div class="tempolijst">
         <div><span>Ervaring</span><b style="font-size:18px">${ERVARING[p.ervaring] ?? '–'} · ${km(p.kmPerWeek)} km/week</b></div>
-        <div><span>Doel</span><b style="font-size:18px">${doel?.naam ?? '–'}${p.wedstrijdDatum ? ` · ${datum.kort(p.wedstrijdDatum)}` : ''}</b></div>
+        <div><span>Doel</span><b style="font-size:18px">${doel?.naam ?? '–'}${p.wedstrijdDatum ? ` · ${datum.kort(p.wedstrijdDatum)}` : ''}${p.doeltijdSec ? ` · doel ${tijd(p.doeltijdSec)}` : ''}</b></div>
         <div><span>Recente tijd</span><b style="font-size:18px">${prestatie ? `${km(prestatie.afstandKm)} km in ${tijd(prestatie.duurSec)}` : 'geen'}</b></div>
         <div><span>Kan lopen</span><b style="font-size:16px;text-align:right">${dagen || '–'}</b></div>
       </div>
