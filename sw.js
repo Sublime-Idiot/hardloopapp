@@ -1,6 +1,6 @@
 // Service worker: bewaart de app-bestanden zodat de app offline werkt.
 // VERHOOG VERSIE bij elke wijziging die online gaat, anders toont de telefoon de oude versie.
-const VERSIE = 2;
+const VERSIE = 3;
 const CACHE = `hardloopapp-v${VERSIE}`;
 
 const BESTANDEN = [
