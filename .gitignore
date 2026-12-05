@@ -9,3 +9,6 @@ desktop.ini
 
 # Back-ups van de app horen nooit in git (persoonlijke gegevens)
 hardloopapp-backup-*.json
+
+# Conflictkopieën van Proton Drive
+*(# Name clash*
