@@ -63,7 +63,7 @@ document.getElementById('start').addEventListener('click', async () => {
       Gem. hartslag: ${loop.averageHR ?? 'niet aanwezig'} · Aeroob: ${loop.aerobicTrainingEffect ?? 'niet aanwezig'} · Anaeroob: ${loop.anaerobicTrainingEffect ?? 'niet aanwezig'}</p>`);
 
     // Tijden per km uit het originele horlogebestand (FIT, als ZIP)
-    const f = await fetch(`${worker}/download-service/files/activity/${loop.activityId}`, { headers: { ...kop, Accept: 'application/zip, application/x-zip-compressed, application/octet-stream' } });
+    const f = await fetch(`${worker}/download-service/files/activity/${loop.activityId}`, { headers: { ...kop, Accept: '*/*' } });
     if (!f.ok) throw new Error(`Horlogebestand ophalen mislukt (${f.status}).`);
     const kmTijden = await kmTijdenUitBestand(await f.arrayBuffer());
     const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
