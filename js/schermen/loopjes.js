@@ -1,6 +1,8 @@
 // Loopjes: alle loopjes en andere trainingen (zoals een dansles) op een rij, nieuwste boven, met score.
 import { alleLoopjes } from '../loopjes.js';
 import { alleActiviteiten, naamVanActiviteit } from '../activiteiten.js';
+import { isGekoppeld, haalOp, ophaalTekst } from '../garmin.js';
+import { meld } from '../melding.js';
 import { zoekTraining } from '../planbeheer.js';
 import { berekenScore } from '../score.js';
 import { niveauOp } from '../niveau.js';
@@ -21,7 +23,7 @@ export function toonLoopjes(el) {
         <span class="plan-dag">${datum.dagKort(a.datum)}</span>
         <span class="plan-wat">
           <span class="plan-titel">${naamVanActiviteit(a)}</span>
-          <span class="plan-sub">${a.duurMin} min · zwaarte ${a.zwaarte}/10${training ? ` · in plaats van ${training.titel.toLowerCase()}` : ''}</span>
+          <span class="plan-sub">${a.duurMin} min · ${a.zwaarte ? `zwaarte ${a.zwaarte}/10` : '<span class="roze">hoe zwaar?</span>'}${training ? ` · in plaats van ${training.titel.toLowerCase()}` : ''}</span>
         </span>
         <span class="loopje-score">–</span>
       </a>`;
@@ -46,8 +48,22 @@ export function toonLoopjes(el) {
     <h1 class="scherm-titel">Loopjes</h1>
     <a class="knop-hoofd" href="#loopje-nieuw">Loopje toevoegen</a>
     <a class="ook-vandaag" href="#activiteit-nieuw">Iets anders gedaan? <span class="roze">Bijv. een dansles</span></a>
+    ${isGekoppeld() ? '<button class="knop" type="button" data-actie="garmin-ophalen">Nu ophalen uit Garmin</button>' : ''}
     ${lijst.length
       ? `<div class="plan-week"><div class="plan-rijen" style="border-top:0">${rijen}</div></div>`
       : '<p class="toelichting">Nog geen loopjes. Voeg je eerste loopje toe na je training.</p>'}
-    <p class="toelichting" style="font-size:13px">De kaart met je route volgt met de Garmin-koppeling.</p>`;
+    <p class="toelichting" style="font-size:13px">De kaart met je route volgt later.</p>`;
+
+  el.querySelector('[data-actie="garmin-ophalen"]')?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    e.target.textContent = 'Bezig…';
+    try { meld(ophaalTekst(await haalOp({ geforceerd: true }))); } catch (err) { meld(err.message); }
+    toonLoopjes(leegVlak(el));
+  });
+}
+
+function leegVlak(el) {
+  const nieuw = el.cloneNode(false);
+  el.replaceWith(nieuw);
+  return nieuw;
 }

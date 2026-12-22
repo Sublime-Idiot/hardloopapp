@@ -1,8 +1,9 @@
 // Andere training invoeren (zoals een dansles) en bekijken. Staat er die dag een rustige loop
 // in het plan, dan kan de activiteit die vervangen: de loop telt dan als gedaan, niet als gemist.
-import { voegActiviteitToe, zoekActiviteit, verwijderActiviteit, naamVanActiviteit, SOORTEN_ACTIVITEIT } from '../activiteiten.js';
+import { voegActiviteitToe, zoekActiviteit, verwijderActiviteit, werkActiviteitBij, naamVanActiviteit, SOORTEN_ACTIVITEIT } from '../activiteiten.js';
 import { rustigeLopenOp, koppelActiviteit, ontkoppelActiviteit, zoekTraining } from '../planbeheer.js';
 import { meld } from '../melding.js';
+import { garminHtml } from './loopje.js';
 import * as datum from '../datum.js';
 
 const TERUG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
@@ -104,18 +105,34 @@ export function toonActiviteit(el, id) {
     return;
   }
   const training = a.trainingId ? zoekTraining(a.trainingId)?.training ?? null : null;
+  let zwaarte = a.zwaarte ?? 5;
   el.innerHTML = `
     <a class="terug" href="#loopjes">${TERUG} Loopjes</a>
     <div class="kopregel" style="margin-top:-14px"><span>${naamVanActiviteit(a)} · ${datum.dagKort(a.datum)}</span><span>${training ? 'In plaats van ' + training.titel.toLowerCase() : 'Extra training'}</span></div>
     <div class="totalen">
       <div><p class="getal">${a.duurMin}</p><p>minuten</p></div>
-      <div><p class="getal">${a.zwaarte}<span style="font-size:.5em">/10</span></p><p>zwaarte</p></div>
+      ${a.hartslag?.gem ? `<div><p class="getal">${a.hartslag.gem}</p><p>gem. hartslag</p></div>` : ''}
     </div>
+    ${garminHtml({ trainingEffect: a.trainingEffect })}
+    ${zwaarteHtml(zwaarte)}
+    <button class="knop-hoofd opslaan" type="button" data-actie="opslaan">Opslaan</button>
     ${a.bron === 'handmatig' ? `<button class="knop-tekst" type="button" data-actie="verwijder">Verwijderen</button>` : ''}`;
 
+  el.addEventListener('input', (e) => {
+    if (!e.target.classList.contains('schuif')) return;
+    zwaarte = Number(e.target.value);
+    e.target.style.setProperty('--vulling', `${((zwaarte - 1) / 9) * 100}%`);
+    el.querySelector('.zwaarte-getal').innerHTML = `${zwaarte}<span>/10</span>`;
+  });
+
   el.addEventListener('click', (e) => {
-    const knop = e.target.closest('button');
-    if (knop?.dataset.actie !== 'verwijder') return;
+    const actie = e.target.closest('button')?.dataset.actie;
+    if (actie === 'opslaan') {
+      werkActiviteitBij(a.id, { zwaarte });
+      meld('Opgeslagen');
+      location.hash = 'loopjes';
+    }
+    if (actie !== 'verwijder') return;
     if (!confirm(`Deze training verwijderen?${training ? ' De rustige loop in je plan staat dan weer open.' : ''}`)) return;
     ontkoppelActiviteit(a.id);
     verwijderActiviteit(a.id);

@@ -20,6 +20,7 @@ function leeg() {
     aanpassingen: [],      // bijsturingen die ook na herberekenen gelden (zie bijsturen.js)
     meldingen: [],         // korte berichten op Vandaag: { id, datum, tekst }
     bijsturen: {},         // wat al is afgehandeld, bijv. { zwaarAfgehandeldTot: datum }
+    garmin: null,          // koppeling: { sinds, laatsteOphaal, opgehaald: [garminId] } (sleutel staat apart, zie hieronder)
     weekAfwijkingen: {},   // zelf aangepaste weken: { 'JJJJ-MM-DD' (maandag): { beschikbaarheid, extra } }
   };
 }
@@ -96,4 +97,22 @@ export function exporteer() {
 export function wisAlles() {
   cache = leeg();
   schrijf();
+}
+
+// Geheimen (zoals de Garmin-sleutel) staan onder een eigen sleutel, zodat ze nooit in een
+// back-up of export terechtkomen. Alleen voor deze telefoon.
+const GEHEIM = 'hardloopapp-geheim';
+
+function leesGeheim() {
+  try { return JSON.parse(localStorage.getItem(GEHEIM) ?? '{}'); } catch { return {}; }
+}
+
+export function haalGeheim(naam) {
+  return leesGeheim()[naam] ?? null;
+}
+
+export function zetGeheim(naam, waarde) {
+  const g = leesGeheim();
+  if (waarde == null) delete g[naam]; else g[naam] = waarde;
+  localStorage.setItem(GEHEIM, JSON.stringify(g));
 }
