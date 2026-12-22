@@ -65,9 +65,9 @@ document.getElementById('start').addEventListener('click', async () => {
     // Tijden per km uit het originele horlogebestand (FIT, als ZIP)
     const f = await fetch(`${worker}/download-service/files/activity/${loop.activityId}`, { headers: { ...kop, Accept: 'application/zip, application/octet-stream' } });
     if (!f.ok) throw new Error(`Horlogebestand ophalen mislukt (${f.status}).`);
-    const km = await kmTijdenUitBestand(await f.arrayBuffer());
+    const kmTijden = await kmTijdenUitBestand(await f.arrayBuffer());
     const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    regel(`<p>✓ Tijden per km uit het horlogebestand (${km.length} hele km). Vergelijk ze met Garmin Connect:</p><pre>${km.map((s, i) => `km ${i + 1}: ${mmss(s)}`).join('\n')}</pre>`);
+    regel(`<p>✓ Tijden per km uit het horlogebestand (${kmTijden.length} hele km). Vergelijk ze met Garmin Connect:</p><pre>${kmTijden.map((s, i) => `km ${i + 1}: ${mmss(s)}`).join('\n')}</pre>`);
     regel(`<p>Stuur Claude de tekst hieronder. Daar staan alleen veldnamen in, geen waarden of sleutel.</p><pre>${JSON.stringify(velden, null, 1).replace(/</g, '&lt;')}</pre>`);
   } catch (e) {
     regel(`<p class="fout">${String(e.message).replace(/</g, '&lt;')}</p>`);
