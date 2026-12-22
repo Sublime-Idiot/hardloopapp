@@ -192,7 +192,7 @@ a.knop, a.knop-hoofd { display: inline-flex; align-items: center; justify-conten
 a.knop { color: var(--tekst); }
 a.knop-hoofd { color: var(--op-roze); }
 .training-link, a.rustdag-volgende { color: inherit; text-decoration: none; display: block; }
-.ook-vandaag { display: flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--gedempt); text-decoration: none; }
+.ook-vandaag { display: flex; align-items: center; gap: 0.3em; min-height: 44px; font-size: 14px; color: var(--gedempt); text-decoration: none; }
 .knop:disabled { opacity: 0.35; cursor: default; }
 .info a { color: var(--roze); }
 .roze { color: var(--roze); }

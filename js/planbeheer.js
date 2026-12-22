@@ -2,6 +2,7 @@
 import { haal, zet } from './store.js';
 import { maakPlan, herbereken, bouwTraining, isHard, duurMin, VARIANTEN, AANPASBAAR, REGELS } from './plan.js';
 import { huidigNiveau } from './niveau.js';
+import { VERVANGBAAR } from './activiteiten.js';
 import * as datum from './datum.js';
 import {
   BIJSTUREN, gemisteSleuteltrainingen, vindInhaaldag, teZwaarVoorstel, opbouwNaPauze, pasAanpassingenToe,
@@ -218,6 +219,29 @@ export function koppelLoopje(trainingId, loopjeId) {
   gevonden.training.status = 'gedaan';
   gevonden.training.loopjeId = loopjeId;
   bewaar(gevonden.plan);
+}
+
+// Andere training (zoals een dansles) die een rustige loop vervangt: telt als gedaan
+export function rustigeLopenOp(dag) {
+  return openTrainingenOp(dag).filter((t) => VERVANGBAAR.has(t.type));
+}
+
+export function koppelActiviteit(trainingId, activiteitId) {
+  const gevonden = zoekTraining(trainingId);
+  if (!gevonden || !VERVANGBAAR.has(gevonden.training.type) || gevonden.training.status !== 'gepland') return false;
+  gevonden.training.status = 'gedaan';
+  gevonden.training.activiteitId = activiteitId;
+  bewaar(gevonden.plan);
+  return true;
+}
+
+export function ontkoppelActiviteit(activiteitId) {
+  const plan = haal('plan');
+  const t = (plan?.weken ?? []).flatMap((w) => w.trainingen).find((x) => x.activiteitId === activiteitId);
+  if (!t) return;
+  t.status = 'gepland';
+  t.activiteitId = null;
+  bewaar(plan);
 }
 
 // Na verwijderen van een loopje: de training is weer gepland

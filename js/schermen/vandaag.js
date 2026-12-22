@@ -11,6 +11,7 @@ import {
 } from '../planbeheer.js';
 import { afbreekbaar, maatHtml, maatTekst, blokkenHtml, duur, doelRegel } from './trainingweergave.js';
 import * as datum from '../datum.js';
+import { zoekActiviteit, naamVanActiviteit, VERVANGBAAR } from '../activiteiten.js';
 import { tempo, tijd, km } from '../opmaak.js';
 import { maakBackup, backupHerinneringNodig, stelBackupHerinneringUit } from '../backup.js';
 
@@ -40,8 +41,11 @@ function trainingHtml(t, niveau, ookKracht) {
     ${blokkenHtml(t, niveau)}
     ${knoppen}
     ${isLoop(t) ? (t.status === 'gedaan'
-      ? `<a class="ook-vandaag" href="#loopje/${t.loopjeId}">Bekijk je loopje</a>`
-      : `<a class="ook-vandaag" href="#loopje-nieuw/${t.datum}/${t.id}">Gelopen? <span class="roze">Voer je loopje in</span></a>`) : ''}
+      ? (t.activiteitId
+        ? `<a class="ook-vandaag" href="#activiteit/${t.activiteitId}">Vervangen door ${naamVanActiviteit(zoekActiviteit(t.activiteitId) ?? {}).toLowerCase()}</a>`
+        : `<a class="ook-vandaag" href="#loopje/${t.loopjeId}">Bekijk je loopje</a>`)
+      : `<a class="ook-vandaag" href="#loopje-nieuw/${t.datum}/${t.id}">Gelopen? <span class="roze">Voer je loopje in</span></a>`
+        + (VERVANGBAAR.has(t.type) ? `<a class="ook-vandaag" href="#activiteit-nieuw/${t.datum}/${t.id}">Iets anders gedaan? <span class="roze">Bijv. een dansles</span></a>` : '')) : ''}
     ${ookKracht ? `<a class="ook-vandaag" href="#training/${ookKracht.id}">Ook vandaag: krachttraining · ± ${duur(ookKracht, niveau)} min</a>` : ''}`;
 }
 

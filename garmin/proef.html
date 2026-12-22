@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garmin-proef</title>
+<style>
+  body { background: #0b0b0c; color: #f4f4f5; font-family: system-ui, sans-serif; padding: 20px; line-height: 1.5; max-width: 640px; }
+  label { display: block; margin-top: 12px; color: #a1a1aa; font-size: 14px; }
+  input { width: 100%; box-sizing: border-box; padding: 10px; background: #18181b; color: #f4f4f5; border: 1px solid #3f3f46; border-radius: 8px; font-size: 16px; }
+  button { margin-top: 16px; padding: 12px 18px; background: #ff4fa8; color: #0b0b0c; border: 0; border-radius: 999px; font-weight: 600; font-size: 16px; }
+  pre { background: #18181b; padding: 12px; border-radius: 8px; white-space: pre-wrap; font-size: 13px; }
+  .fout { color: #ff4fa8; }
+</style>
+</head>
+<body>
+<h1>Garmin-proef</h1>
+<p>Haalt één keer het laatste loopje op via de Worker. De sleutel wordt nergens bewaard en verdwijnt als je deze pagina sluit.</p>
+<label for="worker">Adres van de Worker</label>
+<input id="worker" placeholder="https://garmin-hardloopapp.jouwnaam.workers.dev">
+<label for="sleutel">Personal API-sleutel uit Garmin Connect</label>
+<input id="sleutel" type="password" autocomplete="off">
+<button id="start" type="button">Haal laatste loopje op</button>
+<div id="uit"></div>
+<script>
+const uit = document.getElementById('uit');
+const regel = (html) => { uit.insertAdjacentHTML('beforeend', html); };
+
+// Alleen veldnamen en soorten, geen waarden: veilig om door te sturen
+function vorm(x, diepte = 0) {
+  if (Array.isArray(x)) return x.length ? [`lijst van ${x.length}`, vorm(x[0], diepte + 1)] : 'lege lijst';
+  if (x && typeof x === 'object') {
+    if (diepte > 3) return 'object';
+    return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, vorm(v, diepte + 1)]));
+  }
+  return x === null ? 'leeg' : typeof x;
+}
+
+document.getElementById('start').addEventListener('click', async () => {
+  uit.innerHTML = '';
+  const worker = document.getElementById('worker').value.trim().replace(/\/$/, '');
+  const sleutel = document.getElementById('sleutel').value.trim();
+  if (!worker || !sleutel) { regel('<p class="fout">Vul het adres en de sleutel in.</p>'); return; }
+  const velden = {};
+  try {
+    const t = await fetch(`${worker}/personalapitoken-service/personal-api/personal-api-key/token`, { method: 'POST', headers: { Authorization: `ApiKey ${sleutel}` } });
+    if (!t.ok) throw new Error(`Token aanvragen mislukt (${t.status}): ${await t.text()}`);
+    const token = (await t.text()).trim();
+    const geldig = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    regel(`<p>✓ Token ontvangen, geldig tot ${new Date(geldig.exp * 1000).toLocaleString('nl-NL')}.</p>`);
+    const kop = { Authorization: `Bearer ${token}`, Accept: 'application/json' };
+
+    const l = await fetch(`${worker}/activitylist-service/activities/search/activities?start=0&limit=10`, { headers: kop });
+    if (!l.ok) throw new Error(`Loopjes ophalen mislukt (${l.status}): ${await l.text()}`);
+    const lijst = await l.json();
+    const loop = lijst.find((a) => /run/i.test(a.activityType?.typeKey ?? '')) ?? lijst[0];
+    if (!loop) throw new Error('Geen activiteiten gevonden.');
+    velden.lijst = vorm(loop);
+    const km = loop.distance ? (loop.distance / 1000).toFixed(2).replace('.', ',') : '?';
+    const min = loop.duration ? Math.round(loop.duration / 60) : '?';
+    regel(`<p>✓ Laatste loopje: <b>${loop.activityName ?? ''}</b>, ${loop.startTimeLocal ?? ''}, ${km} km in ${min} min.<br>
+      Gem. hartslag: ${loop.averageHR ?? 'niet aanwezig'} · Aeroob: ${loop.aerobicTrainingEffect ?? 'niet aanwezig'} · Anaeroob: ${loop.anaerobicTrainingEffect ?? 'niet aanwezig'}</p>`);
+
+    const s = await fetch(`${worker}/activity-service/activity/${loop.activityId}/splits`, { headers: kop });
+    if (s.ok) {
+      const splits = await s.json();
+      velden.splits = vorm(splits);
+      const ronden = splits.lapDTOs ?? [];
+      regel(`<p>✓ Ronden/splits: ${ronden.length} gevonden.</p>`);
+      if (ronden.length) regel(`<pre>${ronden.map((r, i) => `${i + 1}: ${(r.distance / 1000).toFixed(2)} km in ${Math.floor(r.duration / 60)}:${String(Math.round(r.duration % 60)).padStart(2, '0')}${r.averageHR ? `, hartslag ${Math.round(r.averageHR)}` : ''}`).join('\n')}</pre>`);
+    } else {
+      regel(`<p class="fout">Splits niet beschikbaar (${s.status}). Dan lezen we ze uit het FIT-bestand.</p>`);
+    }
+    regel(`<p>Stuur Claude de tekst hieronder. Daar staan alleen veldnamen in, geen waarden of sleutel.</p><pre>${JSON.stringify(velden, null, 1).replace(/</g, '&lt;')}</pre>`);
+  } catch (e) {
+    regel(`<p class="fout">${String(e.message).replace(/</g, '&lt;')}</p>`);
+  }
+});
+</script>
+</body>
+</html>
