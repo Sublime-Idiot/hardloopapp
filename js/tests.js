@@ -6,6 +6,7 @@ import { maakPlan, herbereken, duurMin, isHard, zoneTempo, bouwTraining, weekInd
 import { doeltempo } from './niveau.js';
 import { plusDagen, dagenTussen, weekdagIndex } from './datum.js';
 import { berekenScore, verdeelSplits } from './score.js';
+import { tijdenPerKm } from './fit.js';
 import { gemisteSleuteltrainingen, vindInhaaldag, teZwaarVoorstel, opbouwNaPauze, pasAanpassingenToe } from './bijsturen.js';
 
 const resultaten = [];
@@ -381,6 +382,15 @@ test('Lichter < normaal < zwaarder voor elk type', nietAangepast.length === 0, n
   const sp = [rr, rr, ...Array(Math.round(deel.km)).fill(Math.round(verwachtDoel)), rr, rr];
   const sc = berekenScore(blok, { afstandKm: sp.length, duurSec: sp.reduce((x, y) => x + y, 0), splits: sp }, { tempos: { ...tempos36, doel: 330 } });
   test('Score: doeltempo-blokken volgens plan ≥ 95', sc.score >= 95 && sc.uitleg.toLowerCase().includes('doeltempo'), `${sc.score} · ${sc.uitleg}`);
+}
+
+// Tijden per km uit horlogemeetpunten: 2 km in 6:00/km met een pauze van 2 minuten halverwege km 2
+{
+  const punten = [];
+  for (let s = 0; s <= 540; s++) punten.push({ t: 1000 + s, m: s * (1000 / 360) });
+  for (let s = 541; s <= 720; s++) punten.push({ t: 1000 + s + 120, m: s * (1000 / 360) });
+  const km = tijdenPerKm(punten);
+  test('Horlogebestand: tijden per km, pauze telt niet mee', km.length === 2 && km.every((x) => Math.abs(x - 360) <= 1), km.join(', '));
 }
 
 export { resultaten };

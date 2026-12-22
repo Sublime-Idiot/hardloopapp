@@ -22,7 +22,8 @@
 <input id="sleutel" type="password" autocomplete="off">
 <button id="start" type="button">Haal laatste loopje op</button>
 <div id="uit"></div>
-<script>
+<script type="module">
+import { kmTijdenUitBestand } from '../js/fit.js';
 const uit = document.getElementById('uit');
 const regel = (html) => { uit.insertAdjacentHTML('beforeend', html); };
 
@@ -61,16 +62,12 @@ document.getElementById('start').addEventListener('click', async () => {
     regel(`<p>✓ Laatste loopje: <b>${loop.activityName ?? ''}</b>, ${loop.startTimeLocal ?? ''}, ${km} km in ${min} min.<br>
       Gem. hartslag: ${loop.averageHR ?? 'niet aanwezig'} · Aeroob: ${loop.aerobicTrainingEffect ?? 'niet aanwezig'} · Anaeroob: ${loop.anaerobicTrainingEffect ?? 'niet aanwezig'}</p>`);
 
-    const s = await fetch(`${worker}/activity-service/activity/${loop.activityId}/splits`, { headers: kop });
-    if (s.ok) {
-      const splits = await s.json();
-      velden.splits = vorm(splits);
-      const ronden = splits.lapDTOs ?? [];
-      regel(`<p>✓ Ronden/splits: ${ronden.length} gevonden.</p>`);
-      if (ronden.length) regel(`<pre>${ronden.map((r, i) => `${i + 1}: ${(r.distance / 1000).toFixed(2)} km in ${Math.floor(r.duration / 60)}:${String(Math.round(r.duration % 60)).padStart(2, '0')}${r.averageHR ? `, hartslag ${Math.round(r.averageHR)}` : ''}`).join('\n')}</pre>`);
-    } else {
-      regel(`<p class="fout">Splits niet beschikbaar (${s.status}). Dan lezen we ze uit het FIT-bestand.</p>`);
-    }
+    // Tijden per km uit het originele horlogebestand (FIT, als ZIP)
+    const f = await fetch(`${worker}/download-service/files/activity/${loop.activityId}`, { headers: { ...kop, Accept: 'application/zip, application/octet-stream' } });
+    if (!f.ok) throw new Error(`Horlogebestand ophalen mislukt (${f.status}).`);
+    const km = await kmTijdenUitBestand(await f.arrayBuffer());
+    const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    regel(`<p>✓ Tijden per km uit het horlogebestand (${km.length} hele km). Vergelijk ze met Garmin Connect:</p><pre>${km.map((s, i) => `km ${i + 1}: ${mmss(s)}`).join('\n')}</pre>`);
     regel(`<p>Stuur Claude de tekst hieronder. Daar staan alleen veldnamen in, geen waarden of sleutel.</p><pre>${JSON.stringify(velden, null, 1).replace(/</g, '&lt;')}</pre>`);
   } catch (e) {
     regel(`<p class="fout">${String(e.message).replace(/</g, '&lt;')}</p>`);
