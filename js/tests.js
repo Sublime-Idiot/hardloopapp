@@ -6,6 +6,8 @@ import { maakPlan, herbereken, duurMin, isHard, zoneTempo, bouwTraining, weekInd
 import { doeltempo } from './niveau.js';
 import { plusDagen, dagenTussen, weekdagIndex } from './datum.js';
 import { berekenScore, verdeelSplits } from './score.js';
+import { tijdenPerKm } from './fit.js';
+import { schoonSleutel, andereSoort, loopjeUitGarmin, zoekDubbel } from './garmin.js';
 import { gemisteSleuteltrainingen, vindInhaaldag, teZwaarVoorstel, opbouwNaPauze, pasAanpassingenToe } from './bijsturen.js';
 
 const resultaten = [];
@@ -381,6 +383,26 @@ test('Lichter < normaal < zwaarder voor elk type', nietAangepast.length === 0, n
   const sp = [rr, rr, ...Array(Math.round(deel.km)).fill(Math.round(verwachtDoel)), rr, rr];
   const sc = berekenScore(blok, { afstandKm: sp.length, duurSec: sp.reduce((x, y) => x + y, 0), splits: sp }, { tempos: { ...tempos36, doel: 330 } });
   test('Score: doeltempo-blokken volgens plan ≥ 95', sc.score >= 95 && sc.uitleg.toLowerCase().includes('doeltempo'), `${sc.score} · ${sc.uitleg}`);
+}
+
+// Tijden per km uit horlogemeetpunten: 2 km in 6:00/km met een pauze van 2 minuten halverwege km 2
+{
+  const punten = [];
+  for (let s = 0; s <= 540; s++) punten.push({ t: 1000 + s, m: s * (1000 / 360) });
+  for (let s = 541; s <= 720; s++) punten.push({ t: 1000 + s + 120, m: s * (1000 / 360) });
+  const km = tijdenPerKm(punten);
+  test('Horlogebestand: tijden per km, pauze telt niet mee', km.length === 2 && km.every((x) => Math.abs(x - 360) <= 1), km.join(', '));
+}
+
+// Garmin: sleutel opschonen, soorten herkennen, loopje omzetten, dubbele invoer vinden
+test('Garmin: sleutel zonder "ApiKey" en spaties', schoonSleutel('  ApiKey abc 123\n') === 'abc123', schoonSleutel('  ApiKey abc 123\n'));
+test('Garmin: soorten', andereSoort('dance') === 'dans' && andereSoort('indoor_cycling') === 'fietsen' && andereSoort('lap_swimming') === 'zwemmen'
+  && andereSoort('walking') === null && andereSoort('strength_training') === null, '');
+{
+  const l = loopjeUitGarmin({ activityId: 42, startTimeLocal: '2026-12-21 20:15:52', distance: 2004.6, duration: 749.4, averageHR: 139.2, maxHR: 151, aerobicTrainingEffect: 2.46, anaerobicTrainingEffect: 0 }, [373, 376]);
+  test('Garmin: loopje omzetten', l.datum === '2026-12-21' && l.afstandKm === 2 && l.duurSec === 749 && l.hartslag.gem === 139 && l.trainingEffect.aeroob === 2.5 && l.garminId === '42', JSON.stringify(l));
+  const eigen = [{ id: 'x', bron: 'handmatig', datum: '2026-12-21', afstandKm: 2.1 }, { id: 'y', bron: 'handmatig', datum: '2026-12-21', afstandKm: 8 }];
+  test('Garmin: zelf ingevoerd loopje wordt aangevuld, niet verdubbeld', zoekDubbel(eigen, l)?.id === 'x' && !zoekDubbel(eigen, { ...l, afstandKm: 5 }), '');
 }
 
 export { resultaten };

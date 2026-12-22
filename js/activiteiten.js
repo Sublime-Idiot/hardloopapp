@@ -4,9 +4,9 @@
 // Vaste vorm van een activiteit:
 // {
 //   id, datum: 'JJJJ-MM-DD', soort: 'dans' | 'fietsen' | 'zwemmen' | 'anders',
-//   duurMin: number, zwaarte: 1–10,
-//   hartslag: null (later, via Garmin),
-//   bron: 'handmatig' | 'garmin',
+//   duurMin: number, zwaarte: 1–10 (null = nog niet ingevuld, bij Garmin),
+//   hartslag: null | { gem, max }, trainingEffect: null | { aeroob, anaeroob },
+//   bron: 'handmatig' | 'garmin', garminId (alleen bij Garmin),
 //   trainingId: id van de rustige loop die hij vervangt (optioneel)
 // }
 //
@@ -34,9 +34,11 @@ function normaliseer(a) {
     datum: a.datum,
     soort: SOORTEN_ACTIVITEIT.some((s) => s.id === a.soort) ? a.soort : 'anders',
     duurMin: Math.round(Number(a.duurMin)),
-    zwaarte: Math.min(10, Math.max(1, Math.round(Number(a.zwaarte) || 5))),
+    zwaarte: a.zwaarte == null ? null : Math.min(10, Math.max(1, Math.round(Number(a.zwaarte) || 5))),
     hartslag: a.hartslag ?? null,
+    trainingEffect: a.trainingEffect ?? null,
     bron: a.bron,
+    garminId: a.garminId ?? null,
     trainingId: a.trainingId ?? null,
   };
 }
@@ -60,4 +62,10 @@ export function verwijderActiviteit(id) {
   if (!a || a.bron !== 'handmatig') return false;
   zet('activiteiten', (haal('activiteiten') ?? []).filter((x) => x.id !== id));
   return true;
+}
+
+export function werkActiviteitBij(id, velden) {
+  let bijgewerkt = null;
+  zet('activiteiten', (haal('activiteiten') ?? []).map((a) => (a.id === id ? (bijgewerkt = normaliseer({ ...a, ...velden, id })) : a)));
+  return bijgewerkt;
 }

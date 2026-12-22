@@ -6,8 +6,9 @@
 //   id, datum: 'JJJJ-MM-DD', type: 'rustig' | 'tempo' | 'interval' | 'lang' | 'test' | 'wedstrijd',
 //   afstandKm: number, duurSec: number,
 //   splits: [sec per km, ...] (mag leeg),
-//   route: null, hartslag: null (later),
-//   bron: 'voorbeeld' | 'handmatig' | 'garmin',
+//   route: null, hartslag: null | { gem, max },
+//   trainingEffect: null | { aeroob, anaeroob } (Garmin),
+//   bron: 'voorbeeld' | 'handmatig' | 'garmin', garminId (alleen bij Garmin),
 //   trainingId: id van de geplande training (optioneel)
 // }
 import { haal, zet } from './store.js';
@@ -25,7 +26,9 @@ function normaliseer(l) {
     splits: Array.isArray(l.splits) ? l.splits : [],
     route: l.route ?? null,
     hartslag: l.hartslag ?? null,
+    trainingEffect: l.trainingEffect ?? null,
     bron: l.bron,
+    garminId: l.garminId ?? null,
     trainingId: l.trainingId ?? null,
   };
 }
@@ -58,4 +61,11 @@ export function voegToe(loopjeOfLijst) {
   const nieuw = [].concat(loopjeOfLijst).map(normaliseer);
   zet('loopjes', [...haal('loopjes'), ...nieuw]);
   return nieuw;
+}
+
+// Bestaand loopje bijwerken (bijv. een zelf ingevoerd loopje aanvullen met Garmin-gegevens)
+export function werkBij(id, velden) {
+  let bijgewerkt = null;
+  zet('loopjes', haal('loopjes').map((l) => (l.id === id ? (bijgewerkt = normaliseer({ ...l, ...velden, id })) : l)));
+  return bijgewerkt;
 }

@@ -9,9 +9,40 @@ import { doelInfo } from '../doelen.js';
 import { tempoLijstHtml } from './tempolijst.js';
 import * as datum from '../datum.js';
 import { km, tijd } from '../opmaak.js';
+import { isGekoppeld, garminStatus, koppel, ontkoppel, vergeetSleutel, haalOp, ophaalTekst } from '../garmin.js';
 
 const ERVARING = { beginner: 'Beginner', regelmatig: 'Loopt regelmatig', ervaren: 'Ervaren' };
 const DAG_KORT = { ma: 'ma', di: 'di', wo: 'wo', do: 'do', vr: 'vr', za: 'za', zo: 'zo' };
+
+function garminHtml() {
+  const g = garminStatus();
+  if (isGekoppeld()) {
+    const laatst = g.laatsteOphaal ? new Date(g.laatsteOphaal) : null;
+    return `
+    <section class="sectie">
+      <h2>Garmin</h2>
+      <p>Gekoppeld sinds ${datum.kort(g.sinds)}. Je loopjes komen vanzelf binnen als je de app opent.
+        ${laatst ? `Laatst opgehaald: ${datum.kort(g.laatsteOphaal.slice(0, 10))} om ${laatst.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}.` : ''}
+        ${g.geldigTot ? `De sleutel werkt tot ${datum.kort(g.geldigTot)} ${g.geldigTot.slice(0, 4)}.` : ''}</p>
+      ${g.fout === 'sleutel' ? '<p class="info">Garmin herkent je sleutel niet meer. Maak een nieuwe in Garmin Connect en vul hem hieronder in.</p>' : ''}
+      <button class="knop" type="button" data-actie="garmin-ophalen">Nu ophalen</button>
+      <button class="knop" type="button" data-actie="garmin-nieuw">Nieuwe sleutel invullen</button>
+      <button class="knop-tekst" type="button" data-actie="garmin-ontkoppel">Ontkoppelen</button>
+    </section>`;
+  }
+  const overJaar = datum.plusDagen(datum.vandaag(), 365);
+  return `
+    <section class="sectie" data-garmin>
+      <h2>Garmin</h2>
+      <p>Koppel je Garmin, dan komen je loopjes vanzelf binnen, met tijden per km en hartslag. Maak in Garmin Connect (Instellingen → Personal API) een sleutel en plak hem hier. De sleutel blijft op deze telefoon en gaat niet mee in een back-up.</p>
+      <div class="veld"><label for="g-sleutel">Sleutel</label>
+        <input id="g-sleutel" type="password" autocomplete="off" data-garmin-sleutel></div>
+      <div class="veld"><label for="g-tot">Geldig tot</label>
+        <input id="g-tot" type="date" value="${overJaar}" data-garmin-tot></div>
+      <p class="fout" role="alert" data-garmin-fout></p>
+      <button class="knop" type="button" data-actie="garmin-koppel">Koppelen</button>
+    </section>`;
+}
 
 function profielHtml() {
   const p = haal('profiel');
@@ -47,6 +78,7 @@ export function toonInstellingen(el) {
     </button>
     <h1 class="scherm-titel">Profiel</h1>
     ${profielHtml()}
+    ${haal('profiel') ? garminHtml() : ''}
     <section class="sectie">
       <h2>Rekenhulpen</h2>
       <p>Tempo, tijd en afstand omrekenen, en een finishtijd voorspellen.</p>
@@ -75,8 +107,42 @@ export function toonInstellingen(el) {
       <input type="file" accept="application/json,.json" data-bestand hidden>
     </section>`;
 
-  el.addEventListener('click', (e) => {
-    const actie = e.target.closest('button')?.dataset.actie;
+  el.addEventListener('click', async (e) => {
+    const knop = e.target.closest('button');
+    const actie = knop?.dataset.actie;
+    if (actie === 'garmin-koppel') {
+      const fout = el.querySelector('[data-garmin-fout]');
+      fout.textContent = '';
+      knop.disabled = true;
+      knop.textContent = 'Bezig…';
+      try {
+        await koppel(el.querySelector('[data-garmin-sleutel]').value, el.querySelector('[data-garmin-tot]').value || null);
+        meld('Garmin gekoppeld');
+        const r = await haalOp({ geforceerd: true }).catch(() => null);
+        if (r) meld(ophaalTekst(r));
+        toonInstellingen(leeg(el));
+      } catch (err) {
+        fout.textContent = err.message;
+        knop.disabled = false;
+        knop.textContent = 'Koppelen';
+      }
+      return;
+    }
+    if (actie === 'garmin-ophalen') {
+      knop.disabled = true;
+      knop.textContent = 'Bezig…';
+      try { meld(ophaalTekst(await haalOp({ geforceerd: true }))); } catch (err) { meld(err.message); }
+      toonInstellingen(leeg(el));
+      return;
+    }
+    if (actie === 'garmin-nieuw') { vergeetSleutel(); toonInstellingen(leeg(el)); return; }
+    if (actie === 'garmin-ontkoppel') {
+      if (!confirm('Garmin ontkoppelen? Opgehaalde loopjes blijven staan.')) return;
+      ontkoppel();
+      meld('Garmin ontkoppeld');
+      toonInstellingen(leeg(el));
+      return;
+    }
     if (actie === 'terug') location.hash = 'vandaag';
     if (actie === 'profiel') location.hash = 'start';
     if (actie === 'rekenhulpen') location.hash = 'rekenhulpen';

@@ -1,6 +1,6 @@
 // Service worker: bewaart de app-bestanden zodat de app offline werkt.
 // VERHOOG VERSIE bij elke wijziging die online gaat, anders toont de telefoon de oude versie.
-const VERSIE = 5;
+const VERSIE = 6;
 const CACHE = `hardloopapp-v${VERSIE}`;
 
 const BESTANDEN = [
@@ -36,6 +36,8 @@ const BESTANDEN = [
   './js/schermen/loopjenieuw.js',
   './js/activiteiten.js',
   './js/schermen/activiteit.js',
+  './js/fit.js',
+  './js/garmin.js',
   './js/bijsturen.js',
   './js/uitslagen.js',
   './js/schermen/bijsturen.js',
@@ -78,6 +80,8 @@ const LOKAAL = ['localhost', '127.0.0.1'].includes(self.location.hostname);
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  // Verzoeken naar andere adressen (zoals Garmin via de Worker) gaan buiten de cache om
+  if (new URL(event.request.url).origin !== self.location.origin) return;
   const uitCache = () => caches.match(event.request, { ignoreSearch: true });
   if (LOKAAL) {
     event.respondWith(fetch(event.request).catch(uitCache));

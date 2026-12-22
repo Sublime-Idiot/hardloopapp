@@ -48,6 +48,14 @@ function splitsHtml(l, kmZones, niveau) {
     </div>`;
 }
 
+// Hartslag en Training Effect uit Garmin: alleen tonen (schema en score doen er niets mee)
+export function garminHtml(x) {
+  const delen = [];
+  if (x.hartslag?.gem) delen.push(`Hartslag gem. ${x.hartslag.gem}${x.hartslag.max ? `, max. ${x.hartslag.max}` : ''}`);
+  if (x.trainingEffect) delen.push(`Training Effect aeroob ${x.trainingEffect.aeroob.toFixed(1).replace('.', ',')}, anaeroob ${x.trainingEffect.anaeroob.toFixed(1).replace('.', ',')}`);
+  return delen.length ? `<p class="toelichting">${delen.join(' · ')}</p>` : '';
+}
+
 export function toonLoopje(el, id) {
   const l = zoekLoopje(id);
   if (!l) {
@@ -76,6 +84,7 @@ export function toonLoopje(el, id) {
         <div><p class="getal">${tijd(l.duurSec)}</p><p>tijd</p></div>
         <div><p class="getal">${tempo(l.duurSec / l.afstandKm)}</p><p>gem. /km</p></div>
       </div>
+      ${garminHtml(l)}
       ${splitsHtml(l, uitslag?.kmZones ?? null, niveau)}
       <div class="vraagblok">
         <div class="vraagkop"><p>Hoe zwaar voelde het?</p><p class="zwaarte-getal">${f.zwaarte}<span>/10</span></p></div>

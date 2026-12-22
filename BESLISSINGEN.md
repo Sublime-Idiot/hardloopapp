@@ -95,3 +95,16 @@ Bij twijfel over een keuze: hier kijken, en bij een wijziging dit bestand bijwer
 | Gaat het tonen van een scherm mis, dan verschijnt "Oeps" met de foutmelding in plaats van een leeg scherm. Oude voorbeeldgegevens uit stap 1 worden bij het openen opgeruimd. | Claude | `js/app.js`, `js/store.js` |
 | Online via GitHub Pages, openbare repository `Sublime-Idiot/hardloopapp`, inclusief CLAUDE.md, SPEC.md en het design. Commits met het afschermadres van GitHub. `.claude/` en back-upbestanden blijven buiten git. | Jullie | `.gitignore` |
 | De projectmap staat in Proton Drive. Conflictkopieën (`… (# Name clash …).js`) blijven buiten git. Na wijzigingen controleren of alles nog in de bestanden staat: de synchronisatie heeft één keer een oudere versie teruggezet. | Claude (dec 2026) | `.gitignore` |
+
+## Garmin-koppeling (dec 2026)
+
+| Keuze | Wie | Waar |
+|---|---|---|
+| Via Garmins persoonlijke API. Garmin staat geen verzoeken vanuit een webpagina toe (CORS), daarom een eigen **Cloudflare Worker** als doorgeefluik: bewaart niets, alleen verzoeken vanaf de app (en localhost), alleen de nodige paden. | Jullie (Worker: Claude) | `garmin/worker.js`, Worker `garmin-hardloopapp` |
+| De sleutel staat alleen op haar telefoon, apart van de rest (`hardloopapp-geheim`), en gaat **nooit mee in een back-up**. Geldig tot: zelf in te vullen (standaard 1 jaar); 21 dagen vooraf een melding. Het token (24 uur) vraagt de app zelf aan. | Jullie (21 dagen: Claude) | `js/store.js`, `js/garmin.js` |
+| Ophalen bij het openen van de app (hooguit eens per 15 min) en met "Nu ophalen" (Profiel, Loopjes). De eerste keer vanaf de start van het plan, daarna vanaf 3 dagen voor de vorige keer. | Jullie (15 min, 3 dagen: Claude) | `js/garmin.js` |
+| Een loopje wordt gekoppeld aan de open training van die dag. Een zelf ingevoerd loopje van dezelfde dag en ongeveer dezelfde afstand (±10%, min. 0,5 km) wordt aangevuld, niet verdubbeld. Testloop/wedstrijd tellen als uitslag zoals bij handmatige invoer. | Jullie (marges: Claude) | `js/garmin.js` |
+| Dans, fietsen, zwemmen en cardio komen binnen als andere training (vervangt een rustige loop, zie hierboven); zwaarte vult ze zelf in. Wandelen en kracht komen niet binnen. | Jullie (welke soorten: Claude) | `js/garmin.js` (`andereSoort`) |
+| Hartslag en Training Effect worden alleen getoond; schema en score doen er niets mee (besluit: eerst Garmin, schema aanpassen later). | Jullie | `js/schermen/loopje.js` |
+| Tijden per km komen uit het horlogebestand (FIT), want Garmin levert ze niet los (404). Pauzes (gat > 10 s) tellen niet mee. Ophalen met `Accept: */*` (een specifiek type gaf 406). | Claude | `js/fit.js` |
+

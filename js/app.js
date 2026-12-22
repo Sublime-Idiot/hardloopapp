@@ -14,6 +14,8 @@ import { toonLoopjes } from './schermen/loopjes.js';
 import { toonLoopje } from './schermen/loopje.js';
 import { toonLoopjeNieuw } from './schermen/loopjenieuw.js';
 import { toonActiviteitNieuw, toonActiviteit } from './schermen/activiteit.js';
+import { haalOp, ophaalTekst, controleerVerloop, isGekoppeld } from './garmin.js';
+import { meld } from './melding.js';
 import { toonPauze, toonTestloopInplannen, toonRecords } from './schermen/bijsturen.js';
 
 // Adres #naam of #naam/extra/extra (bijv. #training/t123/verschuiven)
@@ -77,6 +79,25 @@ function toon() {
 
 window.addEventListener('hashchange', toon);
 toon();
+
+// Garmin: nieuwe loopjes ophalen bij het openen (en weer tevoorschijn halen) van de app.
+// Alleen schermen zonder invoervelden worden daarna opnieuw getekend.
+const OPNIEUW_TEKENEN = ['', 'vandaag', 'plan', 'loopjes', 'week', 'voortgang'];
+async function garminOphalen() {
+  if (!isGekoppeld()) return;
+  controleerVerloop();
+  try {
+    const r = await haalOp();
+    if (r && (r.loopjes || r.anders)) {
+      meld(ophaalTekst(r));
+      if (OPNIEUW_TEKENEN.includes(location.hash.slice(1).split('/')[0])) toon();
+    }
+  } catch (e) {
+    console.warn('Garmin ophalen mislukt', e); // melding op Vandaag bij een verlopen sleutel (garmin.js)
+  }
+}
+garminOphalen();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') garminOphalen(); });
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Service worker niet geregistreerd', e));
