@@ -13,6 +13,7 @@ import { toonBeschikbaarheid } from './schermen/beschikbaarheid.js';
 import { toonLoopjes } from './schermen/loopjes.js';
 import { toonLoopje } from './schermen/loopje.js';
 import { toonLoopjeNieuw } from './schermen/loopjenieuw.js';
+import { toonActiviteitNieuw, toonActiviteit } from './schermen/activiteit.js';
 import { toonPauze, toonTestloopInplannen, toonRecords } from './schermen/bijsturen.js';
 
 // Adres #naam of #naam/extra/extra (bijv. #training/t123/verschuiven)
@@ -24,6 +25,8 @@ const SCHERMEN = {
   loopjes: toonLoopjes,
   loopje: toonLoopje,
   'loopje-nieuw': toonLoopjeNieuw,
+  activiteit: toonActiviteit,
+  'activiteit-nieuw': toonActiviteitNieuw,
   pauze: toonPauze,
   testloop: toonTestloopInplannen,
   records: toonRecords,
@@ -36,7 +39,7 @@ const SCHERMEN = {
 };
 
 // Bij welke tab een scherm hoort (voor de markering onderin)
-const TAB_VAN = { instellingen: 'vandaag', rekenhulpen: 'vandaag', start: 'vandaag', beschikbaarheid: 'vandaag', training: 'plan', loopje: 'loopjes', 'loopje-nieuw': 'loopjes', pauze: 'vandaag', testloop: 'vandaag', records: 'voortgang', week: 'vandaag', weekaanpassen: 'plan' };
+const TAB_VAN = { instellingen: 'vandaag', rekenhulpen: 'vandaag', start: 'vandaag', beschikbaarheid: 'vandaag', training: 'plan', loopje: 'loopjes', 'loopje-nieuw': 'loopjes', activiteit: 'loopjes', 'activiteit-nieuw': 'loopjes', pauze: 'vandaag', testloop: 'vandaag', records: 'voortgang', week: 'vandaag', weekaanpassen: 'plan' };
 const ZONDER_NAV = ['start'];
 
 function toon() {

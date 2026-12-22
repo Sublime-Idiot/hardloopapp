@@ -12,6 +12,7 @@ function leeg() {
     beschikbaarheid: null, // per weekdag: kan lopen + minuten
     plan: null,            // weken met trainingen
     loopjes: [],           // via loopjes.js lezen en schrijven
+    activiteiten: [],      // andere trainingen, zoals een dansles (via activiteiten.js)
     feedback: [],          // zwaarte en gevoel per training
     testen: [],            // testlopen en uitslagen die als test tellen
     records: [],

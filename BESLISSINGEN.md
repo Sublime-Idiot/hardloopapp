@@ -60,6 +60,7 @@ Bij twijfel over een keuze: hier kijken, en bij een wijziging dit bestand bijwer
 | Doelbereik voor drempel, interval en doeltempo: doeltempo ±5 s. Labels: 85+ Goed uitgevoerd, 70+ Netjes, 50+ Wisselend, daaronder Anders dan gepland. | Claude | `js/score.js` |
 | De score rekent met het niveau dat gold **op de dag van het loopje**. Een latere testloop verandert oude scores dus niet. | Claude | `js/niveau.js` (`niveauOp`) |
 | Op Vandaag staat een link "Gelopen? Voer je loopje in". Dat is een toevoeging aan het design. | Claude | `js/schermen/vandaag.js` |
+| **Andere training (feedback ronde 2, dec 2026):** naast loopjes kan ze een andere training invoeren (dansles, fietsen, zwemmen, anders) met minuten en zwaarte 1–10. Die vervangt alleen een **rustige loop** op dezelfde dag; die loop telt dan als gedaan. Een sleuteltraining blijft open en wordt zoals altijd voorgesteld om in te halen. Geen score. Telt (nog) niet mee bij "te zwaar". Links "Iets anders gedaan?" op Vandaag, Loopjes en de training zijn een toevoeging aan het design. | Jullie (soorten en plek van de links: Claude) | `js/activiteiten.js`, `js/schermen/activiteit.js` |
 
 ## Bijsturen
 

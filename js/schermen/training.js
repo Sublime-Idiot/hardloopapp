@@ -6,6 +6,7 @@ import {
 } from '../planbeheer.js';
 import { afbreekbaar, maatHtml, blokkenHtml, UITLEG, weekLabel } from './trainingweergave.js';
 import { meld } from '../melding.js';
+import { zoekActiviteit, naamVanActiviteit, VERVANGBAAR } from '../activiteiten.js';
 import { routineVoor, oefeningen, WARMING_UP } from '../kracht.js';
 import { zetKrachtGedaan } from '../planbeheer.js';
 import * as datum from '../datum.js';
@@ -89,7 +90,9 @@ export function toonTraining(el, id, modus) {
       ${t.type === 'kracht' ? krachtHtml(gevonden, t) : `<p class="toelichting">${UITLEG[t.type] ?? ''}</p>`}
       ${aanpassing}
       ${gedaan && t.loopjeId ? `<a class="knop" href="#loopje/${t.loopjeId}">Bekijk loopje</a>` : ''}
+      ${gedaan && t.activiteitId ? `<a class="knop" href="#activiteit/${t.activiteitId}">Vervangen door ${naamVanActiviteit(zoekActiviteit(t.activiteitId) ?? {}).toLowerCase()}</a>` : ''}
       ${t.status === 'gepland' && t.type !== 'kracht' && t.datum <= vandaag ? `<a class="ook-vandaag" href="#loopje-nieuw/${t.datum}/${t.id}">${voorbij ? 'Toch gelopen?' : 'Gelopen?'} <span class="roze">Voer je loopje in</span></a>` : ''}
+      ${t.status === 'gepland' && VERVANGBAAR.has(t.type) && t.datum <= vandaag ? `<a class="ook-vandaag" href="#activiteit-nieuw/${t.datum}/${t.id}">Iets anders gedaan? <span class="roze">Bijv. een dansles</span></a>` : ''}
       ${acties}`;
   }
 
