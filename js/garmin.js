@@ -197,7 +197,15 @@ function verwerkAnder(a, soort) {
 }
 
 // Haalt nieuwe activiteiten op. Geeft { loopjes, anders } terug, of null als het (nog) niet hoeft.
-export async function haalOp({ geforceerd = false } = {}) {
+// Loopt er al een ophaalronde (bijv. app opnieuw geopend tijdens het ophalen), dan wacht deze daarop:
+// twee rondes tegelijk zouden hetzelfde loopje dubbel toevoegen.
+let bezig = null;
+export function haalOp(opties) {
+  bezig ??= haalOpNu(opties).finally(() => { bezig = null; });
+  return bezig;
+}
+
+async function haalOpNu({ geforceerd = false } = {}) {
   if (!isGekoppeld()) return null;
   const g = haal('garmin');
   if (!geforceerd && g.laatsteOphaal && Date.now() - Date.parse(g.laatsteOphaal) < GARMIN.minTussenMin * 60 * 1000) return null;

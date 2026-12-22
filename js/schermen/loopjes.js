@@ -48,7 +48,7 @@ export function toonLoopjes(el) {
     <h1 class="scherm-titel">Loopjes</h1>
     <a class="knop-hoofd" href="#loopje-nieuw">Loopje toevoegen</a>
     <a class="ook-vandaag" href="#activiteit-nieuw">Iets anders gedaan? <span class="roze">Bijv. een dansles</span></a>
-    ${isGekoppeld() ? '<button class="knop" type="button" data-actie="garmin-ophalen">Nu ophalen uit Garmin</button>' : ''}
+    ${isGekoppeld() ? '<button class="knop" type="button" data-actie="garmin-ophalen" style="flex:none">Nu ophalen uit Garmin</button>' : ''}
     ${lijst.length
       ? `<div class="plan-week"><div class="plan-rijen" style="border-top:0">${rijen}</div></div>`
       : '<p class="toelichting">Nog geen loopjes. Voeg je eerste loopje toe na je training.</p>'}
