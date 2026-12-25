@@ -4,7 +4,7 @@ import {
   zoekTraining, verschuifOpties, verschuifWaarschuwingen, verschuif,
   wisselVast, kanVervangen, vervang, kanAanpassen, pasAan,
 } from '../planbeheer.js';
-import { afbreekbaar, maatHtml, blokkenHtml, UITLEG, weekLabel } from './trainingweergave.js';
+import { afbreekbaar, maatHtml, blokkenHtml, uitlegVan, weekLabel } from './trainingweergave.js';
 import { meld } from '../melding.js';
 import { zoekActiviteit, naamVanActiviteit, VERVANGBAAR } from '../activiteiten.js';
 import { routineVoor, oefeningen, WARMING_UP } from '../kracht.js';
@@ -87,7 +87,7 @@ export function toonTraining(el, id, modus) {
         <p class="training-maat">${maatHtml(t, niveau)}</p>
       </div>
       ${t.onderdelen.length ? blokkenHtml(t, niveau) : ''}
-      ${t.type === 'kracht' ? krachtHtml(gevonden, t) : `<p class="toelichting">${UITLEG[t.type] ?? ''}</p>`}
+      ${t.type === 'kracht' ? krachtHtml(gevonden, t) : `<p class="toelichting">${uitlegVan(t)}</p>`}
       ${aanpassing}
       ${gedaan && t.loopjeId ? `<a class="knop" href="#loopje/${t.loopjeId}">Bekijk loopje</a>` : ''}
       ${gedaan && t.activiteitId ? `<a class="knop" href="#activiteit/${t.activiteitId}">Vervangen door ${naamVanActiviteit(zoekActiviteit(t.activiteitId) ?? {}).toLowerCase()}</a>` : ''}

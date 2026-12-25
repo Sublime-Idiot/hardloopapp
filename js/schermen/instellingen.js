@@ -1,5 +1,6 @@
 // Profiel en instellingen. Beschikbaarheid apart aanpassen, ziek melden, testloop
 // inplannen en back-up volgen in latere stappen.
+import { geldigTussendoel } from '../plan.js';
 import { haal, wisAlles } from '../store.js';
 import { meld } from '../melding.js';
 import { huidigNiveau } from '../niveau.js';
@@ -60,6 +61,7 @@ function profielHtml() {
       <div class="tempolijst">
         <div><span>Ervaring</span><b style="font-size:18px">${ERVARING[p.ervaring] ?? '–'} · ${km(p.kmPerWeek)} km/week</b></div>
         <div><span>Doel</span><b style="font-size:18px">${doel?.naam ?? '–'}${p.wedstrijdDatum ? ` · ${datum.kort(p.wedstrijdDatum)}` : ''}${p.doeltijdSec ? ` · doel ${tijd(p.doeltijdSec)}` : ''}</b></div>
+        ${geldigTussendoel(p) ? `<div><span>Tussendoel</span><b style="font-size:18px">${km(p.tussendoel.afstandKm)} km · ${datum.kort(p.tussendoel.datum)}</b></div>` : ''}
         <div><span>Recente tijd</span><b style="font-size:18px">${prestatie ? `${km(prestatie.afstandKm)} km in ${tijd(prestatie.duurSec)}` : 'geen'}</b></div>
         <div><span>Kan lopen</span><b style="font-size:16px;text-align:right">${dagen || '–'}</b></div>
       </div>

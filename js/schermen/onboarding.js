@@ -6,6 +6,7 @@ import { leesTijd, leesKm, tijd, tempo, km } from '../opmaak.js';
 import { tempoLijstHtml } from './tempolijst.js';
 import * as datum from '../datum.js';
 import { meld } from '../melding.js';
+import { REGELS } from '../plan.js';
 import { werkPlanBij } from '../planbeheer.js';
 import { doelRegel } from './trainingweergave.js';
 
@@ -35,6 +36,12 @@ function beginConcept() {
     doel: p?.doel?.type ?? null,
     eigenKm: p?.doel?.type === 'eigen' ? km(p.doel.afstandKm) : '',
     wedstrijdDatum: p?.wedstrijdDatum ?? '',
+    langsteLoop: p?.langsteLoopKm ? km(p.langsteLoopKm) : '',
+    langsteLoopWas: p?.langsteLoopKm ? { km: p.langsteLoopKm, op: p.langsteLoopOp } : null,
+    metTussendoel: !!p?.tussendoel,
+    tussenKm: p?.tussendoel ? km(p.tussendoel.afstandKm) : '',
+    tussenDatum: p?.tussendoel?.datum ?? '',
+    tussenVoluit: !!p?.tussendoel?.voluit,
     doeltijd: p?.doeltijdSec ? tijd(p.doeltijdSec) : '',
     geenPrestatie: p ? !opgegeven : false,
     afstandKeuze,
@@ -77,6 +84,13 @@ function profielUitConcept(c, prestatie) {
     wedstrijdDatum: c.doel === 'str' ? null : c.wedstrijdDatum,
     // Optionele doeltijd: geeft doeltempo-blokken in de specifieke fase (zie BESLISSINGEN.md)
     doeltijdSec: c.doel === 'str' ? null : (leesTijd(c.doeltijd) || null),
+    // Tussendoel onderweg naar het hoofddoel (zie BESLISSINGEN.md)
+    tussendoel: c.doel !== 'str' && c.metTussendoel
+      ? { afstandKm: leesKm(c.tussenKm), datum: c.tussenDatum, voluit: c.tussenVoluit } : null,
+    // Langste loop van de afgelopen weken: startpunt voor de lange duurlopen. Ongewijzigd = oude datum houden.
+    langsteLoopKm: leesKm(c.langsteLoop) || null,
+    langsteLoopOp: !leesKm(c.langsteLoop) ? null
+      : (c.langsteLoopWas?.km === leesKm(c.langsteLoop) ? c.langsteLoopWas.op : datum.vandaag()),
     // Geen of te oude prestatie: het plan (stap 3) begint met een testloop
     startMetTestloop: c.doel !== 'str' && (!niveau || niveau.voorlopig),
   };
@@ -95,11 +109,16 @@ const STAPPEN = [
       <div class="veld">
         <label for="km-week">Hoeveel km loop je nu gemiddeld per week?</label>
         <input id="km-week" data-veld="kmPerWeek" inputmode="decimal" placeholder="bijv. 15" value="${c.kmPerWeek}">
+      </div>
+      <div class="veld">
+        <label for="langste-loop">Langste loop van de afgelopen 4 weken, in km (optioneel)</label>
+        <input id="langste-loop" data-veld="langsteLoop" inputmode="decimal" placeholder="bijv. 9" value="${c.langsteLoop}">
       </div>`,
     controleer: (c) => {
       if (!c.ervaring) return 'Kies je ervaring.';
       const n = Number(String(c.kmPerWeek).replace(',', '.'));
       if (c.kmPerWeek === '' || !Number.isFinite(n) || n < 0 || n > 250) return 'Vul je km per week in (0 mag ook).';
+      if (c.langsteLoop.trim() && !(leesKm(c.langsteLoop) > 0 && leesKm(c.langsteLoop) <= 60)) return 'Vul je langste loop in km in, bijvoorbeeld 9.';
       return '';
     },
   },
@@ -145,6 +164,37 @@ const STAPPEN = [
         const afstand = c.doel === 'eigen' ? leesKm(c.eigenKm) : DOELEN.find((d) => d.id === c.doel)?.afstandKm;
         if (!sec || !afstand || sec / afstand < 150 || sec / afstand > 900) return 'Deze doeltijd past niet bij de afstand. Bijvoorbeeld 1:55:00 voor een halve marathon.';
       }
+      return '';
+    },
+  },
+  {
+    id: 'tussendoel',
+    overslaan: (c) => c.doel === 'str',
+    toon: (c) => `
+      <h1 class="vraag">Loop je eerst nog iets anders?</h1>
+      <p class="toelichting">Bijvoorbeeld een kortere loop op weg naar je doel. Die telt mee in je plan.</p>
+      <div class="chips">
+        ${keuzeKnop('tussen', 'nee', !c.metTussendoel, 'Nee')}
+        ${keuzeKnop('tussen', 'ja', c.metTussendoel, 'Ja, een tussendoel')}
+      </div>
+      ${c.metTussendoel ? `
+        <div class="velden-rij">
+          <div class="veld"><label for="tussen-km">Afstand in km</label>
+            <input id="tussen-km" data-veld="tussenKm" inputmode="decimal" placeholder="bijv. 16" value="${c.tussenKm}"></div>
+          <div class="veld"><label for="tussen-datum">Datum</label>
+            <input id="tussen-datum" type="date" data-veld="tussenDatum" min="${datum.plusDagen(datum.vandaag(), 1)}" value="${c.tussenDatum}"></div>
+        </div>
+        <div class="keuzes">
+          ${keuzeKnop('voluit', 'nee', !c.tussenVoluit, 'Als training', 'Rustig tempo. Je herstelt snel en bouwt daarna door.')}
+          ${keuzeKnop('voluit', 'ja', c.tussenVoluit, 'Voluit', 'Als wedstrijd. Je krijgt daarna een week zonder zware training.')}
+        </div>` : ''}`,
+    controleer: (c) => {
+      if (!c.metTussendoel) return '';
+      const afstand = leesKm(c.tussenKm);
+      const doelAfstand = c.doel === 'eigen' ? leesKm(c.eigenKm) : DOELEN.find((d) => d.id === c.doel).afstandKm;
+      if (!afstand || afstand > doelAfstand) return 'Vul een afstand in die niet langer is dan je doel.';
+      if (!c.tussenDatum || c.tussenDatum <= datum.vandaag()) return 'Kies een datum in de toekomst, of kies Nee.';
+      if (datum.dagenTussen(c.tussenDatum, c.wedstrijdDatum) < REGELS.tussendoelMinDagen) return 'Kies een datum minstens 2 weken voor je wedstrijd.';
       return '';
     },
   },
@@ -283,6 +333,8 @@ export function toonOnboarding(el) {
     if (d.ervaring) c.ervaring = d.ervaring;
     else if (d.doel) c.doel = d.doel;
     else if (d.afstand) c.afstandKeuze = d.afstand;
+    else if (d.tussen) c.metTussendoel = d.tussen === 'ja';
+    else if (d.voluit) c.tussenVoluit = d.voluit === 'ja';
     else if (d.geen) c.geenPrestatie = d.geen === 'ja';
     else if (d.dag) c.week[d.dag].kan = !c.week[d.dag].kan;
     else if (d.nav === 'terug') {

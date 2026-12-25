@@ -44,6 +44,12 @@ function tempoBij(vdot, f) {
 // - drempel 88%, interval 97,5%.
 // - marathontempo volgt uit de voorspelde marathontijd.
 // - herhalingstempo is interval min 6 s per 400 m.
+// Voorspelde tijd voor een wedstrijd uit het plan: het tussendoel heeft een eigen afstand
+export function voorspellingVoor(training, niveau) {
+  if (training?.tussendoel) return niveau?.vdot ? voorspel(niveau.vdot, training.basisKm * 1000) : null;
+  return niveau?.voorspellingSec ?? null;
+}
+
 export const INTENSITEIT = {
   rustig: 0.70,
   rustigMarge: 15, // sec per km aan beide kanten

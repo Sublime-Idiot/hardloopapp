@@ -1,5 +1,6 @@
 // Gedeelde weergave van een training (Vandaag, Plan, trainingsdetails).
 import { duurMin } from '../plan.js';
+import { voorspellingVoor } from '../vdot.js';
 import { tempo, tijd, km, tempoBereik } from '../opmaak.js';
 
 // "doel 1:55:00 · nog ambitieus" onder de voorspelling (alleen met doeltijd)
@@ -31,6 +32,11 @@ export const FASENAMEN = { basis: 'Basis', opbouw: 'Opbouw', specifiek: 'Specifi
 // "Opbouw", of bij Start to Run het schema van die week ("8× 1 min lopen")
 export const weekLabel = (w) => w.omschrijving ?? FASENAMEN[w.fase] ?? '';
 
+// Uitleg onder een training; het tussendoel als training heeft een eigen tekst
+export const uitlegVan = (t) => (t.tussendoel && t.type === 'lang'
+  ? 'Je tussendoel, als training: loop hem in je rustige tempo. Zo went je lichaam aan de afstand en herstel je snel genoeg om door te bouwen.'
+  : UITLEG[t.type] ?? '');
+
 const ROZE_ZONES = new Set(['drempel', 'interval', 'herhaling', 'test', 'wedstrijd', 'loopwandel', 'doel']);
 
 // Tempotekst voor een onderdeel, met het huidige niveau
@@ -43,7 +49,7 @@ function tempoTekst(o, niveau, t) {
     case 'herhaling': return 'vlot';
     case 'doel': return tp?.doel ? `${tempo(tp.doel)} /km` : 'doeltempo';
     case 'test': return 'alles geven';
-    case 'wedstrijd': return niveau?.voorspellingSec && t.afstandKm ? `${tempo(niveau.voorspellingSec / t.afstandKm)} /km` : 'wedstrijdtempo';
+    case 'wedstrijd': return voorspellingVoor(t, niveau) && t.afstandKm ? `${tempo(voorspellingVoor(t, niveau) / t.afstandKm)} /km` : 'wedstrijdtempo';
     case 'wandel': return `${km(o.min)} min`;
     case 'loopwandel': return `${km(o.min)} min, praattempo`;
     default: return '';
@@ -51,7 +57,7 @@ function tempoTekst(o, niveau, t) {
 }
 
 export function duur(t, niveau) {
-  return duurMin(t, niveau?.tempos ?? null, t.type === 'wedstrijd' ? niveau?.voorspellingSec : null);
+  return duurMin(t, niveau?.tempos ?? null, t.type === 'wedstrijd' ? voorspellingVoor(t, niveau) : null);
 }
 
 // "8 km · ± 49 min" (HTML)
