@@ -11,6 +11,7 @@
 // - Wedstrijd: tijd tegen de voorspelling (sneller of gelijk = vol).
 // - Loopje zonder geplande training: geen score.
 import { tempo, km } from './opmaak.js';
+import { voorspellingVoor } from './vdot.js';
 
 export const SCORE = {
   zachteMarge: 15,      // s/km buiten het bereik waarbij een km 0 punten krijgt
@@ -91,6 +92,7 @@ export function scoreLabel(score) {
 export function berekenScore(training, loopje, niveau) {
   if (!training) return null;
   const tp = niveau?.tempos ?? null;
+  const voorspeldSec = voorspellingVoor(training, niveau);
   const splits = loopje.splits ?? [];
   const delen = [];
   const opmerkingen = [];
@@ -118,8 +120,8 @@ export function berekenScore(training, loopje, niveau) {
   } else if (!splits.length) {
     // Zonder tijden per km: gemiddeld tempo tegen het verwachte gemiddelde
     const gem = loopje.duurSec / loopje.afstandKm;
-    if (training.type === 'wedstrijd' && niveau?.voorspellingSec) {
-      const verschil = (loopje.duurSec - niveau.voorspellingSec) / loopje.afstandKm;
+    if (training.type === 'wedstrijd' && voorspeldSec) {
+      const verschil = (loopje.duurSec - voorspeldSec) / loopje.afstandKm;
       delen.push({ gewicht: 1, punten: verschil <= 0 ? 1 : Math.max(0, 1 - verschil / SCORE.zachteMarge) });
     } else if (tp && !['test', 'wedstrijd'].includes(training.type)) {
       const bereiken = onderdelen.map((o) => ({ o, b: doelBereik(o, tp) })).filter((x) => x.b);
@@ -152,12 +154,12 @@ export function berekenScore(training, loopje, niveau) {
       }
       if (o.zone === 'wedstrijd') {
         const tijdSec = loopje.duurSec;
-        const p = !niveau?.voorspellingSec ? 1
-          : tijdSec <= niveau.voorspellingSec ? 1
-          : Math.max(0, 1 - ((tijdSec - niveau.voorspellingSec) / loopje.afstandKm) / SCORE.zachteMarge);
+        const p = !voorspeldSec ? 1
+          : tijdSec <= voorspeldSec ? 1
+          : Math.max(0, 1 - ((tijdSec - voorspeldSec) / loopje.afstandKm) / SCORE.zachteMarge);
         delen.push({ gewicht, punten: p, kern: true });
-        opmerkingen.unshift(niveau?.voorspellingSec
-          ? `${tijdSec <= niveau.voorspellingSec ? 'sneller dan' : 'langzamer dan'} de voorspelde tijd`
+        opmerkingen.unshift(voorspeldSec
+          ? `${tijdSec <= voorspeldSec ? 'sneller dan' : 'langzamer dan'} de voorspelde tijd`
           : 'wedstrijd uitgelopen');
         return;
       }

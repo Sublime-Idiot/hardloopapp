@@ -3,6 +3,7 @@ import { haal } from '../store.js';
 import { huidigNiveau } from '../niveau.js';
 import { doelInfo } from '../doelen.js';
 import { weekLabel, maatTekst } from './trainingweergave.js';
+import { geldigTussendoel } from '../plan.js';
 import * as datum from '../datum.js';
 import { km } from '../opmaak.js';
 
@@ -25,6 +26,17 @@ function rijHtml(t, niveau, vandaag) {
       </span>
       ${status}
     </a>`;
+}
+
+// Uitleg bij de lange duurlopen (alleen bij doelen met een eigen opbouw)
+function langHtml(l) {
+  if (!l) return '';
+  const zinnen = [];
+  if (l.sprong) zinnen.push('Je tussendoel is een grotere stap dan 10% verder dan je langste loop ervoor. Loop het rustig, of kies een kortere afstand.');
+  if (l.langsteKm < l.doelKm) zinnen.push(`Je langste duurloop wordt ${km(l.langsteKm)} km. Verder komen kan in deze tijd niet zonder te grote stappen.`);
+  if ((l.sprong || l.langsteKm < l.doelKm) && !l.startBekend) zinnen.push('De app kent je langste loop van de afgelopen weken nog niet en begint daarom voorzichtig. <a href="#start">Langste loop invullen</a>');
+  if (l.dagMinuten != null && l.duurMin > l.dagMinuten) zinnen.push(`Je langste duurloop duurt ± ${l.duurMin} minuten; op die dag heb je er ${l.dagMinuten} ingevuld. Plan daar op tijd ruimte voor.`);
+  return zinnen.length ? `<div class="info">${zinnen.join(' ')}</div>` : '';
 }
 
 export function toonPlan(el) {
@@ -61,9 +73,10 @@ export function toonPlan(el) {
 
   el.innerHTML = `
     <h1 class="scherm-titel">Plan</h1>
-    <p class="toelichting">${doel?.naam ?? ''}${plan.wedstrijdDatum ? ` · ${datum.kort(plan.wedstrijdDatum)}` : ''} · ${plan.weken.length} weken${huidige ? ` · nu week ${huidige.nr}` : ''}</p>
+    <p class="toelichting">${doel?.naam ?? ''}${plan.wedstrijdDatum ? ` · ${datum.kort(plan.wedstrijdDatum)}` : ''}${geldigTussendoel(profiel) ? ` · eerst ${km(profiel.tussendoel.afstandKm)} km op ${datum.kort(profiel.tussendoel.datum)}` : ''} · ${plan.weken.length} weken${huidige ? ` · nu week ${huidige.nr}` : ''}</p>
     ${plan.waarschuwing ? `<div class="info">${plan.waarschuwing}</div>` : ''}
     ${beperkt ? `<div class="info">Met je beschikbare tijd haalt het plan in sommige weken niet het volume dat bij je doel past. Meer minuten op een doordeweekse dag maken het plan beter. <a href="#beschikbaarheid">Beschikbaarheid aanpassen</a></div>` : ''}
+    ${langHtml(plan.lang)}
     <div class="plan-weken">${weken}</div>`;
 
   el.querySelector('.plan-week.is-huidig')?.scrollIntoView({ block: 'start' });

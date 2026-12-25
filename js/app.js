@@ -15,6 +15,7 @@ import { toonLoopje } from './schermen/loopje.js';
 import { toonLoopjeNieuw } from './schermen/loopjenieuw.js';
 import { toonActiviteitNieuw, toonActiviteit } from './schermen/activiteit.js';
 import { haalOp, ophaalTekst, controleerVerloop, isGekoppeld } from './garmin.js';
+import { werkOudPlanBij } from './planbeheer.js';
 import { meld } from './melding.js';
 import { toonPauze, toonTestloopInplannen, toonRecords } from './schermen/bijsturen.js';
 
@@ -76,6 +77,8 @@ function toon() {
     else a.removeAttribute('aria-current');
   });
 }
+
+try { werkOudPlanBij(); } catch (e) { console.error('Plan bijwerken mislukt', e); } // het oude plan blijft dan staan
 
 window.addEventListener('hashchange', toon);
 toon();

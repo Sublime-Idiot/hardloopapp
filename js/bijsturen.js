@@ -28,7 +28,7 @@ const telt = (t) => t.status !== 'vervallen';
 // Sleuteltrainingen in het verleden die niet gelopen en nog niet afgehandeld zijn
 export function gemisteSleuteltrainingen(plan, vandaag, pauzes = []) {
   const inPauze = (d) => pauzes.some((p) => d >= p.van && d <= (p.tot ?? '9999'));
-  return alle(plan).filter((t) => SLEUTELSOORTEN.has(t.type) && t.sleutel && t.status === 'gepland'
+  return alle(plan).filter((t) => SLEUTELSOORTEN.has(t.type) && t.sleutel && !t.tussendoel && t.status === 'gepland'
     && t.datum < vandaag && !inPauze(t.datum));
 }
 
@@ -95,7 +95,7 @@ export function pasAanpassingenToe(plan, aanpassingen, vandaag) {
       continue;
     }
     for (const t of alle(plan)) {
-      if (t.status !== 'gepland' || !AANPASBAAR.has(t.type) || t.datum < a.van || t.datum > a.tot) continue;
+      if (t.status !== 'gepland' || !AANPASBAAR.has(t.type) || t.tussendoel || t.datum < a.van || t.datum > a.tot) continue;
       if (a.soort === 'lichter') t.aanpassing = Math.min(t.aanpassing ?? 0, a.stappen);
       if (a.soort === 'opbouw') t.schaal = a.schaal;
       t.reden = a.reden;

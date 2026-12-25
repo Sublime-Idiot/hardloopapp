@@ -70,7 +70,7 @@ function controleerPlan(naam, plan, beschikbaarheid, opties = {}) {
   for (const t of alle) perDag[t.datum] = (perDag[t.datum] ?? 0) + duurMin(t, tempos36);
   // (de wedstrijddag zelf ligt vast en telt niet mee)
   const teLang = Object.entries(perDag).filter(([d, m]) => {
-    if (alle.some((t) => t.datum === d && t.type === 'wedstrijd')) return false;
+    if (alle.some((t) => t.datum === d && (t.type === 'wedstrijd' || t.tussendoel || (plan.lang && t.type === 'lang')))) return false;
     const b = beschikbaarheid[weekdagIndex(d)];
     return !b.kan || m > b.minuten;
   });
@@ -88,11 +88,12 @@ function controleerPlan(naam, plan, beschikbaarheid, opties = {}) {
 
   const gewoon = plan.weken.filter((w) => !w.trainingen.some((t) => t.type === 'wedstrijd') && w.trainingen.length);
 
+  // Doelen vanaf 15 km hebben een eigen opbouw (zie de tests verderop); voor de rest geldt:
   // Lange duurloop max 30% van het geplande weekvolume, en nooit meer dan 40% van wat ze
   // werkelijk loopt (met 0,5 km afronding; minimaal 3 km)
   const langFout = gewoon.filter((w) => {
     const lang = w.trainingen.find((t) => t.type === 'lang');
-    if (!lang || lang.afstandKm <= 3) return false;
+    if (!lang || lang.afstandKm <= 3 || plan.lang) return false;
     return lang.afstandKm > (w.doelKm ?? km(w)) * 0.3 + 0.5 || lang.afstandKm > km(w) * 0.4 + 0.5;
   });
   test(`${naam}: lange duurloop max 30% (40% bij weinig tijd)`, langFout.length === 0,
@@ -364,8 +365,8 @@ test('Lichter < normaal < zwaarder voor elk type', nietAangepast.length === 0, n
   const tpDoel = { ...tempos36, doel: haalbaar.tempo };
   const halveDoel = maakPlan({ profiel: { ...profielHalve, doeltijdSec: leesTijd('2:05:00') }, beschikbaarheid: beschikbaarheidA, tempos: tpDoel, vandaag: vandaagT });
   const metDoel = halveDoel.weken.filter((wk) => wk.trainingen.some((t) => t.onderdelen?.some((o) => o.zone === 'doel')));
-  test('Doeltijd halve: doeltempo in de lange duurloop, alleen in de specifieke fase',
-    metDoel.length >= 1 && metDoel.every((wk) => wk.fase === 'specifiek' && wk.trainingen.some((t) => t.type === 'lang' && t.titel.includes('doeltempo'))),
+  test('Doeltijd halve: doeltempo in de lange duurloop of in blokken, alleen in de specifieke fase',
+    metDoel.length >= 1 && metDoel.every((wk) => wk.fase === 'specifiek' && wk.trainingen.some((t) => (t.type === 'lang' && t.titel.includes('doeltempo')) || t.type === 'doelblokken')),
     metDoel.map((wk) => `week ${wk.nr}`).join(', '));
   controleerPlan('Halve met doeltijd', halveDoel, beschikbaarheidA, { plafond: 50 });
   const profiel10 = { ervaring: 'regelmatig', kmPerWeek: 20, doel: { type: '10k', afstandKm: 10 }, wedstrijdDatum: plusDagen(vandaagT, 13 * 7 + 6), startMetTestloop: false, doeltijdSec: leesTijd('55:00') };
@@ -383,6 +384,67 @@ test('Lichter < normaal < zwaarder voor elk type', nietAangepast.length === 0, n
   const sp = [rr, rr, ...Array(Math.round(deel.km)).fill(Math.round(verwachtDoel)), rr, rr];
   const sc = berekenScore(blok, { afstandKm: sp.length, duurSec: sp.reduce((x, y) => x + y, 0), splits: sp }, { tempos: { ...tempos36, doel: 330 } });
   test('Score: doeltempo-blokken volgens plan ≥ 95', sc.score >= 95 && sc.uitleg.toLowerCase().includes('doeltempo'), `${sc.score} · ${sc.uitleg}`);
+}
+
+// ---------- Feedback 25 december 2026: opbouw naar 19 km en een tussendoel ----------
+{
+  const nu = '2026-12-21'; // maandag: de eerste week is dan volledig
+  const maak = (extra = {}, tussen = {}, week = WEEK([0, 60, 45, 60, 0, 90, 0])) => maakPlan({
+    profiel: {
+      ervaring: 'regelmatig', kmPerWeek: 20, doel: { type: 'halve', afstandKm: 21.0975 }, wedstrijdDatum: '2027-04-18',
+      tussendoel: tussen && { afstandKm: 16, datum: '2027-03-07', voluit: false, ...tussen },
+    },
+    beschikbaarheid: week, tempos: tempos36, vandaag: nu, langsteLoopKm: 10, ...extra,
+  });
+  const alle = (p) => p.weken.flatMap((w) => w.trainingen);
+  const langen = (p) => alle(p).filter((t) => t.type === 'lang' || t.tussendoel);
+  // Grootste stap ten opzichte van de langste loop tot dan toe (0,5 km afronding toegestaan)
+  const teGroot = (p, start) => {
+    let langste = start;
+    return langen(p).filter((t) => { const fout = t.afstandKm > langste * 1.1 + 0.5; langste = Math.max(langste, t.afstandKm); return fout; });
+  };
+  const WEKEN = [WEEK([0, 60, 0, 45, 0, 90, 0]), WEEK([0, 60, 45, 60, 0, 90, 0]), WEEK([60, 60, 0, 60, 45, 0, 150])];
+  for (const [i, week] of WEKEN.entries()) {
+    for (const voluit of [false, true]) {
+      const p = maak({}, { voluit }, week);
+      const naam = `Tussendoel ${voluit ? 'voluit' : 'als training'}, week ${i + 1}`;
+      const top = langen(p).reduce((a, b) => (b.afstandKm > a.afstandKm ? b : a));
+      test(`${naam}: langste duurloop 19 km, 2 weken voor de halve`, top.afstandKm === 19 && dagenTussen(top.datum, '2027-04-18') >= 14 && dagenTussen(top.datum, '2027-04-18') <= 16, `${top.afstandKm} km op ${top.datum}`);
+      test(`${naam}: per keer max 10% verder`, teGroot(p, 10).length === 0, langen(p).map((t) => t.afstandKm).join(' '));
+      const doel = alle(p).filter((t) => t.tussendoel);
+      test(`${naam}: 16 km op 7 maart`, doel.length === 1 && doel[0].datum === '2027-03-07' && doel[0].afstandKm === 16 && doel[0].type === (voluit ? 'wedstrijd' : 'lang'), '');
+      const rond = alle(p).filter((t) => !t.tussendoel && isHard(t) && dagenTussen('2027-03-07', t.datum) > -5 && dagenTussen('2027-03-07', t.datum) <= (voluit ? 5 : 2));
+      test(`${naam}: geen zware training eromheen`, rond.length === 0, rond.map((t) => `${t.datum} ${t.type}`).join(', '));
+      controleerPlan(naam, p, week);
+    }
+  }
+  const zonder = maak({}, null);
+  test('Zonder tussendoel: ook naar 19 km', zonder.lang.langsteKm === 19 && teGroot(zonder, 10).length === 0, langen(zonder).map((t) => t.afstandKm).join(' '));
+  const metDoeltijd = maakPlan({
+    profiel: { ervaring: 'regelmatig', kmPerWeek: 20, doel: { type: 'halve', afstandKm: 21.0975 }, wedstrijdDatum: '2027-04-18', doeltijdSec: 7500 },
+    beschikbaarheid: WEKEN[1], tempos: { ...tempos36, doel: 355 }, vandaag: nu, langsteLoopKm: 10,
+  });
+  test('Lange duurloop vanaf 16 km blijft helemaal rustig', langen(metDoeltijd).every((t) => t.afstandKm < 16 || t.onderdelen.every((o) => o.zone === 'rustig')), '');
+  const onbekend = maak({ langsteLoopKm: null });
+  test('Te grote stap naar het tussendoel wordt gemeld', onbekend.lang.sprong && !maak().lang.sprong, '');
+  test('Tussendoel te dicht op de wedstrijd telt niet', !alle(maak({}, { datum: '2027-04-10' })).some((t) => t.tussendoel), '');
+  test('10 km-plan houdt de oude regels', planKrap.lang === null, '');
+
+  // Tussendoel toevoegen aan een lopend plan: wat gedaan is blijft, het tussendoel staat op zijn datum
+  const lopend = JSON.parse(JSON.stringify(zonder));
+  const gedaan = alle(lopend).find((t) => t.type !== 'kracht');
+  gedaan.status = 'gedaan';
+  const na = herbereken(lopend, {
+    profiel: { ervaring: 'regelmatig', kmPerWeek: 20, doel: { type: 'halve', afstandKm: 21.0975 }, wedstrijdDatum: '2027-04-18', tussendoel: { afstandKm: 16, datum: '2027-03-07', voluit: false } },
+    beschikbaarheid: WEKEN[1], tempos: tempos36, vandaag: '2026-12-29', langsteLoopKm: 10,
+  });
+  test('Tussendoel toevoegen: gedane training blijft, 16 km op 7 maart', alle(na).some((t) => t.id === gedaan.id && t.status === 'gedaan') && alle(na).some((t) => t.tussendoel && t.datum === '2027-03-07'), '');
+
+  // Voorspelde tijd van het tussendoel hoort bij 16 km, niet bij de halve
+  const race = bouwTraining({ type: 'wedstrijd', basisKm: 16, titel: '16 km tussendoel', tussendoel: true });
+  const verwacht = voorspel(36, 16000);
+  const sc = berekenScore(race, { afstandKm: 16, duurSec: Math.round(verwacht) + 160, splits: [] }, { vdot: 36, tempos: tempos36, voorspellingSec: voorspel(36, 21097.5) });
+  test('Score tussendoel: tegen de voorspelling voor 16 km', sc.score < 100, `${sc.score}`);
 }
 
 // Tijden per km uit horlogemeetpunten: 2 km in 6:00/km met een pauze van 2 minuten halverwege km 2

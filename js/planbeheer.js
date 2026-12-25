@@ -1,6 +1,6 @@
 // Plan maken, bijwerken en trainingen aanpassen, met opslag via store.js.
 import { haal, zet } from './store.js';
-import { maakPlan, herbereken, bouwTraining, isHard, duurMin, VARIANTEN, AANPASBAAR, REGELS } from './plan.js';
+import { herbereken, bouwTraining, isHard, duurMin, VARIANTEN, AANPASBAAR, REGELS, PLAN_REGELS } from './plan.js';
 import { huidigNiveau } from './niveau.js';
 import { VERVANGBAAR } from './activiteiten.js';
 import * as datum from './datum.js';
@@ -9,6 +9,15 @@ import {
 } from './bijsturen.js';
 
 const DAGNAMEN = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
+
+// Langste loop van de afgelopen 30 dagen: uit haar loopjes, of wat ze zelf opgaf (telt even lang mee)
+function langsteLoop() {
+  const vanaf = datum.plusDagen(datum.vandaag(), -30);
+  const p = haal('profiel');
+  const kms = (haal('loopjes') ?? []).filter((l) => l.datum >= vanaf).map((l) => l.afstandKm);
+  if (p?.langsteLoopKm && p.langsteLoopOp >= vanaf) kms.push(p.langsteLoopKm);
+  return kms.length ? Math.max(...kms) : null;
+}
 
 function context() {
   const testen = (haal('testen') ?? []).map((t) => t.datum).sort();
@@ -19,6 +28,7 @@ function context() {
     vandaag: datum.vandaag(),
     laatsteTestDatum: testen.at(-1) ?? null,
     weekAfwijkingen: haal('weekAfwijkingen') ?? {},
+    langsteLoopKm: langsteLoop(),
   };
 }
 
@@ -45,6 +55,17 @@ export function werkPlanBij() {
   const plan = pasAanpassingenToe(herbereken(haal('plan'), c), haal('aanpassingen'), c.vandaag);
   zet('plan', plan);
   return plan;
+}
+
+// Na een app-update met nieuwe planregels: het bestaande plan één keer bijwerken (aangeroepen in app.js)
+export function werkOudPlanBij() {
+  const plan = haal('plan');
+  if (!plan || !haal('profiel') || plan.doel?.type === 'str' || haal('voorbeeld')) return;
+  if ((plan.regels ?? 1) >= PLAN_REGELS || !plan.weken.some((w) => datum.plusDagen(w.start, 6) >= datum.vandaag())) return;
+  const nieuw = werkPlanBij();
+  if (nieuw?.lang) {
+    voegMeldingToe(`Je plan is vernieuwd: je lange duurlopen groeien nu tot ${String(nieuw.lang.langsteKm).replace('.', ',')} km. Loop je eerst nog een andere afstand, of klopt je langste loop niet? Vul dat in via Profiel aanpassen.`);
+  }
 }
 
 // ---------- Meldingen op Vandaag ----------
@@ -348,7 +369,7 @@ export function vervang(id) {
 }
 
 export function kanAanpassen(t, richting) {
-  if (!AANPASBAAR.has(t.type) || t.status !== 'gepland') return false;
+  if (!AANPASBAAR.has(t.type) || t.tussendoel || t.status !== 'gepland') return false;
   const stap = (t.aanpassing ?? 0) + richting;
   return Math.abs(stap) <= REGELS.maxAanpassing;
 }
